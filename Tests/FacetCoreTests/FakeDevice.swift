@@ -1,0 +1,48 @@
+import Foundation
+@testable import FacetCore
+
+/// In-memory UVC device for tests. Thread-safe through a lock.
+final class FakeDevice: UVCDevice, @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [ControlID: Int] = [:]
+    private var dropped: Set<ControlID>
+    private let ignored: Set<ControlID>
+    private let failing: Set<ControlID>
+    private let disconnectAfterWrites: Int?
+    private var _writes: [(spec: ControlSpec, value: Int)] = []
+
+    init(dropFirstWriteFor: Set<ControlID> = [], ignoreWritesFor: Set<ControlID> = [], failWritesFor: Set<ControlID> = [], disconnectAfterWrites: Int? = nil, initial: [ControlID: Int] = [:]) {
+        self.dropped = dropFirstWriteFor
+        self.ignored = ignoreWritesFor
+        self.failing = failWritesFor
+        self.disconnectAfterWrites = disconnectAfterWrites
+        self.values = initial
+    }
+
+    var writes: [(spec: ControlSpec, value: Int)] { lock.withLock { _writes } }
+    func value(_ id: ControlID) -> Int? { lock.withLock { values[id] } }
+    func writeCount(_ id: ControlID) -> Int { writes.filter { $0.spec.id == id }.count }
+
+    private var isDisconnected: Bool {
+        if let limit = disconnectAfterWrites { return _writes.count >= limit }
+        return false
+    }
+
+    func read(_ spec: ControlSpec) throws -> Int {
+        try lock.withLock {
+            if isDisconnected { throw UVCError.disconnected }
+            return values[spec.id] ?? spec.range.lowerBound
+        }
+    }
+
+    func write(_ spec: ControlSpec, value: Int) throws {
+        try lock.withLock {
+            if isDisconnected { throw UVCError.disconnected }
+            _writes.append((spec, value))
+            if failing.contains(spec.id) { throw UVCError.requestFailed(-536870212) }
+            if ignored.contains(spec.id) { return }
+            if dropped.contains(spec.id) { dropped.remove(spec.id); return }
+            values[spec.id] = value
+        }
+    }
+}

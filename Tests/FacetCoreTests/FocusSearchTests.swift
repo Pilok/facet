@@ -1,0 +1,80 @@
+import Testing
+@testable import FacetCore
+
+private actor Counter {
+    var n = 0
+    func next() -> Int { n += 1; return n }
+}
+
+private struct Busy: Error {}
+
+@Test func coarsePositionsCoverFullRange() {
+    #expect(FocusSearch.coarsePositions() == Array(stride(from: 0, through: 240, by: 16)) + [255])
+}
+
+@Test func finePositionsAreClamped() {
+    #expect(FocusSearch.finePositions(around: 250) == [234, 238, 242, 246, 250, 254, 255])
+    #expect(FocusSearch.finePositions(around: 0) == [0, 4, 8, 12, 16])
+}
+
+@Test func findsPeakOfSyntheticCurve() async throws {
+    let best = try await FocusSearch.run { x in Double(-abs(x - 151)) }
+    #expect(abs(best - 151) <= 4)
+}
+
+@Test func measuresEachPositionOnce() async throws {
+    let seen = PositionLog()
+    _ = try await FocusSearch.run { x in await seen.add(x); return Double(-abs(x - 151)) }
+    let positions = await seen.positions
+    #expect(positions.count == Set(positions).count)
+    #expect(positions.count <= 17 + 8)
+}
+
+private actor PositionLog {
+    var positions: [Int] = []
+    func add(_ x: Int) { positions.append(x) }
+}
+
+@Test func propagatesDisconnect() async {
+    let counter = Counter()
+    await #expect(throws: UVCError.disconnected) {
+        _ = try await FocusSearch.run { x in
+            if await counter.next() == 3 { throw UVCError.disconnected }
+            return Double(x)
+        }
+    }
+}
+
+// FocusController: the device-facing wrapper Refocuser builds on.
+
+@Test func refocusWritesBestValueLast() async throws {
+    let device = FakeDevice(initial: [.focus: 146])
+    let best = try await FocusController.refocus(device: device, profile: .opalC1, settle: .zero) {
+        Double(-abs(device.value(.focus)! - 60))
+    }
+    #expect(abs(best - 60) <= 4)
+    #expect(device.writes.last?.value == best)
+    #expect(device.value(.focus) == best)
+    #expect(device.writes.allSatisfy { $0.spec.id == .focus })
+}
+
+@Test func refocusRestoresStartingFocusOnFailure() async {
+    let device = FakeDevice(initial: [.focus: 146])
+    let counter = Counter()
+    await #expect(throws: Busy.self) {
+        _ = try await FocusController.refocus(device: device, profile: .opalC1, settle: .zero) {
+            if await counter.next() == 5 { throw Busy() }
+            return 1
+        }
+    }
+    #expect(device.writes.count > 1)
+    #expect(device.writes.last?.value == 146)
+    #expect(device.value(.focus) == 146)
+}
+
+@Test func refocusReportsDisconnect() async {
+    let device = FakeDevice(disconnectAfterWrites: 3, initial: [.focus: 146])
+    await #expect(throws: UVCError.disconnected) {
+        _ = try await FocusController.refocus(device: device, profile: .opalC1, settle: .zero) { 1 }
+    }
+}

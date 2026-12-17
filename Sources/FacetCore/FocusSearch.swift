@@ -1,0 +1,62 @@
+/// Two-pass search for the focus position that maximizes a sharpness measure.
+public enum FocusSearch {
+    public static let focusRange = 0...255
+    static let coarseStep = 16
+    static let fineSpan = 16
+    static let fineStep = 4
+
+    /// 0, 16, ..., 240, then 255 so the far end is always tried.
+    public static func coarsePositions() -> [Int] {
+        var positions = Array(stride(from: focusRange.lowerBound, through: focusRange.upperBound, by: coarseStep))
+        if positions.last != focusRange.upperBound { positions.append(focusRange.upperBound) }
+        return positions
+    }
+
+    /// `around` ± 16 in steps of 4, clamped to the focus range, without duplicates.
+    public static func finePositions(around center: Int) -> [Int] {
+        var seen = Set<Int>()
+        return stride(from: center - fineSpan, through: center + fineSpan, by: fineStep)
+            .map { min(max($0, focusRange.lowerBound), focusRange.upperBound) }
+            .filter { seen.insert($0).inserted }
+    }
+
+    /// Measures every coarse position, then the fine positions around the best one,
+    /// never measuring the same position twice. Returns the sharpest position.
+    /// Any error thrown by `measure` aborts the search and is rethrown.
+    public static func run(measure: (Int) async throws -> Double) async throws -> Int {
+        var scores: [Int: Double] = [:]
+        func best() -> Int {
+            scores.max { a, b in a.value < b.value || (a.value == b.value && a.key > b.key) }!.key
+        }
+        for x in coarsePositions() { scores[x] = try await measure(x) }
+        for x in finePositions(around: best()) where scores[x] == nil { scores[x] = try await measure(x) }
+        return best()
+    }
+}
+
+/// Drives a focus search on a real device: moves the lens, waits for it to settle,
+/// measures, then leaves the lens on the best position. On any failure the focus
+/// value read at the start is written back before the error is rethrown.
+public enum FocusController {
+    public static func refocus(
+        device: UVCDevice,
+        profile: DeviceProfile,
+        settle: Duration,
+        measure: () async throws -> Double
+    ) async throws -> Int {
+        guard let spec = profile.spec(.focus) else { throw UVCError.unsupported }
+        let start = try device.read(spec)
+        do {
+            let best = try await FocusSearch.run { position in
+                try device.write(spec, value: Conversions.clamp(position, to: spec))
+                if settle > .zero { try await Task.sleep(for: settle) }
+                return try await measure()
+            }
+            try device.write(spec, value: best)
+            return best
+        } catch {
+            try? device.write(spec, value: start)
+            throw error
+        }
+    }
+}

@@ -11,6 +11,7 @@ func usage() -> Never {
            facet-cli set <control>=<raw> ...
            facet-cli apply-seed
            facet-cli watch
+           facet-cli refocus [settle-ms]
     controls: \(profile.controls.map(\.id.rawValue).joined(separator: ", "))
     """)
     exit(64)
@@ -58,16 +59,51 @@ case "apply-seed":
     let outcome = ApplyEngine.apply(seed, profile: profile, to: device)
     print("\(outcome) in \(Int(Date().timeIntervalSince(start) * 1000)) ms")
 case "watch":
+    // On each arrival: time until the camera answers, then apply the seed preset.
+    @MainActor func probeArrival() {
+        let start = Date()
+        let focus = profile.spec(.focus)!
+        while Date().timeIntervalSince(start) < 5 {
+            if let device = try? IOKitUVCDevice.open(profile: profile), (try? device.read(focus)) != nil {
+                let ready = Int(Date().timeIntervalSince(start) * 1000)
+                let seed = PresetLibrary.seeded(profile: profile, name: "Seed").presets[0]
+                let outcome = ApplyEngine.apply(seed, profile: profile, to: device)
+                print("  ready after \(ready) ms, apply-seed: \(outcome) (\(Int(Date().timeIntervalSince(start) * 1000)) ms total)")
+                fflush(stdout)
+                return
+            }
+            Thread.sleep(forTimeInterval: 0.05)
+        }
+        print("  camera did not answer within 5 s"); fflush(stdout)
+    }
     MainActor.assumeIsolated {
         let monitor = DeviceMonitor(profile: profile) { connected in
             let stamp = ISO8601DateFormatter().string(from: Date())
             print("\(stamp) \(connected ? "connected" : "disconnected")")
             fflush(stdout)
+            if connected { probeArrival() }
         }
         monitor.start()
         print("watching \(profile.name), Ctrl-C to stop"); fflush(stdout)
         withExtendedLifetime(monitor) { RunLoop.main.run() }
     }
+case "refocus":
+    let device = openDevice()
+    let settle = args.count > 1 ? Int(args[1]) ?? 120 : 120
+    let refocuser = Refocuser(device: device, profile: profile, grabber: FrameGrabber(deviceName: profile.name), settle: .milliseconds(settle))
+    let start = Date()
+    let done = DispatchSemaphore(value: 0)
+    // Detached: top-level code runs on the main actor, which `done.wait()` blocks.
+    Task.detached {
+        do {
+            let value = try await refocuser.run()
+            print("focus \(value) in \(Int(Date().timeIntervalSince(start) * 1000)) ms (settle \(settle) ms)")
+        } catch {
+            print("refocus failed: \(error) after \(Int(Date().timeIntervalSince(start) * 1000)) ms")
+        }
+        done.signal()
+    }
+    done.wait()
 default:
     usage()
 }

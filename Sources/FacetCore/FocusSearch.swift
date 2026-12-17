@@ -45,6 +45,10 @@ public enum FocusController {
         measure: () async throws -> Double
     ) async throws -> Int {
         guard let spec = profile.spec(.focus) else { throw UVCError.unsupported }
+        // A focus auto mode left on would make the camera refuse every position.
+        if let mode = spec.autoMode, let modeSpec = profile.spec(mode) {
+            try device.write(modeSpec, value: 0)
+        }
         let start = try device.read(spec)
         do {
             let best = try await FocusSearch.run { position in

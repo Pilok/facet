@@ -55,7 +55,7 @@ private actor PositionLog {
     #expect(abs(best - 60) <= 4)
     #expect(device.writes.last?.value == best)
     #expect(device.value(.focus) == best)
-    #expect(device.writes.allSatisfy { $0.spec.id == .focus })
+    #expect(device.writes.allSatisfy { [.focus, .focusAuto].contains($0.spec.id) })
 }
 
 @Test func refocusRestoresStartingFocusOnFailure() async {
@@ -77,4 +77,14 @@ private actor PositionLog {
     await #expect(throws: UVCError.disconnected) {
         _ = try await FocusController.refocus(device: device, profile: .opalC1, settle: .zero) { 1 }
     }
+}
+
+@Test func refocusSwitchesFocusAutoOffFirst() async throws {
+    let device = FakeDevice(initial: [.focus: 130, .focusAuto: 1], lockedWhileAuto: [.focus: .focusAuto])
+    let best = try await FocusController.refocus(device: device, profile: .opalC1, settle: .zero) {
+        Double(-abs(device.value(.focus)! - 100))
+    }
+    #expect(abs(best - 100) <= 4)
+    #expect(device.writes.first?.spec.id == .focusAuto)
+    #expect(device.value(.focusAuto) == 0)
 }

@@ -1,0 +1,42 @@
+# Opal C1: UVC control map
+
+The Opal C1 enumerates as a standard UVC camera (USB `03e7:f63d`, VideoControl interface 1). Facet drives it only through standard UVC class requests (`GET_CUR` / `SET_CUR` on the control pipe), addressed to two units:
+
+| Unit | Id |
+|---|---|
+| Camera Terminal | 1 |
+| Processing Unit | 3 |
+| Extension Unit (vendor) | 4: **never addressed** |
+
+## Controls
+
+| Facet control | UVC control (unit) | Selector | Bytes | Range | Facet seed | Vendor app slider |
+|---|---|---|---|---|---|---|
+| `exposure` | Backlight Compensation (PU) | 0x01 | 2 | 0...18 | 16 | Exposure (EV = 9 − raw) |
+| `brightness` | Brightness (PU) | 0x02 | 2 | 0...255 | 145 | none |
+| `contrast` | Contrast (PU) | 0x03 | 2 | 0...100 | 50 | none |
+| `saturation` | Saturation (PU) | 0x07 | 2 | 0...100 | 55 | Tint / Saturation |
+| `sharpness` | Sharpness (PU) | 0x08 | 2 | 0...4 | 0 | none |
+| `whiteBalanceAuto` | White Balance Temperature, Auto (PU) | 0x0B | 1 | 0...1 | 0 | none |
+| `whiteBalance` | White Balance Temperature (PU) | 0x0A | 2 | 2810...6500 K | 3600 | White balance (K) |
+| `powerLine` | Power Line Frequency (PU) | 0x05 | 1 | 0...2 | 1 (50 Hz) | Antiband |
+| `focusAuto` | Focus, Auto (CT) | 0x08 | 1 | 0...1 | 0 | none |
+| `focus` | Focus Absolute (CT) | 0x06 | 2 | 0...255 | 146 | Focus |
+
+Also present and not used: Hue (PU 0x06, −180...180), Gain (PU 0x04, 100...1600, `SET_CUR` refused), AE Mode (CT 0x02, left untouched), Exposure Time Absolute (CT 0x04).
+
+## Behaviour measured on the device
+
+- **Power-up state**: white balance auto and focus auto are on, the power line filter is off (0), every image control is at its default. Settings are lost on unplug, which is why Facet re-applies a preset on every arrival.
+- **Auto modes lock manual controls**: while White Balance Temperature Auto is 1, `SET_CUR` on White Balance Temperature stalls (and `GET_CUR` fails); same for Focus Auto and Focus Absolute. Facet switches the auto mode off first, which is why the auto modes come before their manual control in the profile.
+- **Writes while streaming**: accepted while another app (Photo Booth) streams the camera.
+- **Focus read-back**: `GET_CUR` on Focus Absolute returns the requested value immediately after `SET_CUR`.
+- **Selectors**: the order of the `bmControls` bits in the Processing Unit descriptor does not follow the selector codes. Selectors above come from the UVC 1.1 tables, never from a bit index.
+
+## How the map was measured
+
+The vendor app was running and the camera was polled once every 300 ms for all Camera Terminal and Processing Unit controls while each vendor slider was moved on its own. The control whose value changed, and the values seen at known slider positions (for example −2 EV and −4 EV), give the mapping and the conversion. Ranges and defaults come from `GET_MIN`, `GET_MAX` and `GET_DEF`.
+
+## Why the extension unit is off-limits
+
+Unit 4 is a vendor Extension Unit with 64 controls whose meaning is not documented. Writing to it could change the camera's firmware state in ways that are hard to undo. Facet never sends a request to it, and the IOKit layer refuses any request addressed to unit 4.

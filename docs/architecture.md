@@ -30,20 +30,24 @@ flowchart LR
 |---|---|
 | `FacetCore` | Everything that can be tested without a camera: device profile, conversions, presets and their JSON store, apply engine, arrival coalescing, focus search, sharpness metric. Talks to hardware only through the `UVCDevice` protocol. |
 | `FacetHardware` | `IOKitUVCDevice` (UVC `GET_CUR`/`SET_CUR` on the control pipe), `DeviceMonitor` (IOKit plug and unplug notifications, wake), `FrameGrabber` and `Refocuser` (AVFoundation frames, Vision face detection). |
-| `Facet` | The menu bar app. `AppModel` owns the state and has a single apply entry point. |
+| `Facet` | The menu bar app. `AppModel` owns the state; what the menu says about the camera follows `StatusModel` (FacetCore, tested). |
 | `facet-cli` | Hardware checks from the terminal. |
+
+## One camera queue
+
+Every write to the camera (preset apply, slider move, refocus) goes through `ApplyScheduler`, which runs one item at a time on a single camera handle. Nothing ever overlaps an apply, and the preset is read when its write runs, so the latest choice wins.
 
 ## Apply flow
 
 1. `DeviceMonitor` reports an arrival (plug, app launch with the camera present, wake).
-2. `ApplyScheduler` waits 800 ms; a newer arrival in that window replaces the older one, so a burst applies once.
+2. `ApplyScheduler` waits 800 ms; a newer arrival in that window replaces the older one, so a burst applies once. Choosing a preset applies at once and cancels any arrival still waiting.
 3. `ApplyEngine` writes each control of the preset in profile order, clamped to its range: auto modes are switched off before the manual controls they lock. It reads every value back, retries the mismatched ones once, and reports `ok`, `mismatched` or `disconnected`.
 
 Settings that the camera resets at power-up and the user never sees (power line filter, white balance auto, focus auto) are written on every apply.
 
 ## Refocus flow
 
-`Refocuser` opens the video at 1080p, finds the largest face once (else the centred 40 %), then `FocusController` switches focus auto off, sweeps Focus Absolute from 0 to 255 in steps of 16 and around the best position in steps of 4, and measures the variance of the Laplacian on that region after each move. It keeps the sharpest position. On any error the focus value from before the sweep is written back. The camera is released when the sweep ends.
+`Refocuser` opens the video at 1080p, finds the largest face once (else the centred 40 %), then `FocusController` switches focus auto off, sweeps Focus Absolute from 0 to 255 in steps of 16 and around the best position in steps of 4, and measures the variance of the Laplacian on that region after each move. It keeps the sharpest position. When every position scores about the same (dark or featureless scene) the sweep is refused rather than parking the lens on an arbitrary value. On any error the focus value from before the sweep is written back. The camera is released when the sweep ends.
 
 ## Why the extension unit is off-limits
 

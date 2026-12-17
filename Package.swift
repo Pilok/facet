@@ -13,7 +13,8 @@ let package = Package(
         .target(name: "FacetCore"),
         .target(name: "FacetHardware", dependencies: ["FacetCore"]),
         .executableTarget(name: "facet-cli", dependencies: ["FacetCore", "FacetHardware"]),
-        .executableTarget(name: "Facet", dependencies: ["FacetCore", "FacetHardware"]),
+        // Localizations are copied into the app bundle by scripts/build-app.sh.
+        .executableTarget(name: "Facet", dependencies: ["FacetCore", "FacetHardware"], exclude: ["Resources"]),
         .testTarget(name: "FacetCoreTests", dependencies: ["FacetCore"]),
     ]
 )

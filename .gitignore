@@ -1,0 +1,7 @@
+.build/
+.swiftpm/
+Local.env
+*.app
+dist/
+.DS_Store
+.superpowers/

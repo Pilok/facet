@@ -1,11 +1,16 @@
-/// Coalesces bursts of apply requests (rapid replug, plug during launch):
-/// each request waits `settle`, and only the latest one of a burst applies.
-/// Applies never overlap.
+/// Serializes everything that touches the camera and coalesces bursts of applies.
+///
+/// - An arrival request waits `settle`; only the latest request of a burst applies.
+/// - A request with `settle: .zero` (preset change) applies at once and supersedes
+///   any arrival still waiting.
+/// - The preset is built by `make` when the apply runs, so the latest choice wins.
+/// - `exclusive` runs other camera work (slider writes, refocus) in the same queue:
+///   nothing ever overlaps an apply.
 public actor ApplyScheduler {
     private let settle: Duration
     private let apply: @Sendable (Preset) async -> ApplyOutcome
     private var generation = 0
-    private var running: Task<ApplyOutcome, Never>?
+    private var tail: Task<Void, Never>?
 
     public init(settle: Duration, apply: @escaping @Sendable (Preset) async -> ApplyOutcome) {
         self.settle = settle
@@ -13,18 +18,34 @@ public actor ApplyScheduler {
     }
 
     /// Returns the outcome, or `nil` when a newer request superseded this one.
-    public func request(_ preset: Preset) async -> ApplyOutcome? {
+    public func request(_ make: @escaping @Sendable () async -> Preset, settle: Duration? = nil) async -> ApplyOutcome? {
         generation += 1
         let mine = generation
-        try? await Task.sleep(for: settle)
+        let wait = settle ?? self.settle
+        if wait > .zero { try? await Task.sleep(for: wait) }
         guard mine == generation else { return nil }
-        let previous = running
+        let previous = tail
         let apply = self.apply
         let task = Task {
-            _ = await previous?.value
-            return await apply(preset)
+            await previous?.value
+            return await apply(await make())
         }
-        running = task
+        tail = Task { _ = await task.value }
         return await task.value
+    }
+
+    public func request(_ preset: Preset) async -> ApplyOutcome? {
+        await request({ preset })
+    }
+
+    /// Runs `work` after every apply or exclusive work queued before it.
+    public func exclusive<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) async throws -> T {
+        let previous = tail
+        let task = Task {
+            await previous?.value
+            return try await work()
+        }
+        tail = Task { _ = try? await task.value }
+        return try await task.value
     }
 }

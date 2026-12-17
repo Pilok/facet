@@ -88,3 +88,20 @@ private actor PositionLog {
     #expect(device.writes.first?.spec.id == .focusAuto)
     #expect(device.value(.focusAuto) == 0)
 }
+
+@Test func flatSceneIsRefused() async {
+    await #expect(throws: FocusSearchError.noContrast) {
+        _ = try await FocusSearch.run { _ in 42 }
+    }
+    await #expect(throws: FocusSearchError.noContrast) {
+        _ = try await FocusSearch.run { x in 100 + Double(x % 3) }
+    }
+}
+
+@Test func flatSceneRestoresStartingFocus() async {
+    let device = FakeDevice(initial: [.focus: 146])
+    await #expect(throws: FocusSearchError.noContrast) {
+        _ = try await FocusController.refocus(device: device, profile: .opalC1, settle: .zero) { 0 }
+    }
+    #expect(device.value(.focus) == 146)
+}

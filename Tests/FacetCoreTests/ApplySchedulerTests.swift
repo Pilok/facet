@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import FacetCore
 
@@ -32,4 +33,60 @@ private actor Calls {
     #expect(await scheduler.request(Preset(name: "a", values: [:])) == .ok)
     #expect(await scheduler.request(Preset(name: "b", values: [:])) == .ok)
     #expect(await calls.presets == ["a", "b"])
+}
+
+private final class Box: @unchecked Sendable {
+    private let lock = NSLock()
+    private var _name: String
+    init(_ name: String) { _name = name }
+    var name: String { get { lock.withLock { _name } } set { lock.withLock { _name = newValue } } }
+}
+
+@Test func presetChangeSupersedesPendingArrival() async throws {
+    let calls = Calls()
+    let scheduler = ApplyScheduler(settle: .milliseconds(100)) { preset in
+        await calls.record(preset.name); return .ok
+    }
+    async let arrival = scheduler.request({ Preset(name: "A", values: [:]) })
+    try await Task.sleep(for: .milliseconds(10))
+    async let change = scheduler.request({ Preset(name: "B", values: [:]) }, settle: .zero)
+    #expect(await [arrival, change] == [nil, .ok])
+    #expect(await calls.presets == ["B"])
+}
+
+@Test func presetIsReadAtApplyTime() async throws {
+    let calls = Calls()
+    let box = Box("before")
+    let scheduler = ApplyScheduler(settle: .milliseconds(60)) { preset in
+        await calls.record(preset.name); return .ok
+    }
+    async let outcome = scheduler.request({ Preset(name: box.name, values: [:]) })
+    try await Task.sleep(for: .milliseconds(10))
+    box.name = "after"
+    #expect(await outcome == .ok)
+    #expect(await calls.presets == ["after"])
+}
+
+private actor Timeline {
+    var events: [String] = []
+    func add(_ e: String) { events.append(e) }
+}
+
+@Test func exclusiveWorkNeverOverlapsAnApply() async throws {
+    let timeline = Timeline()
+    let scheduler = ApplyScheduler(settle: .zero) { _ in
+        await timeline.add("apply-start")
+        try? await Task.sleep(for: .milliseconds(50))
+        await timeline.add("apply-end")
+        return .ok
+    }
+    async let apply = scheduler.request({ Preset(name: "A", values: [:]) })
+    try await Task.sleep(for: .milliseconds(10))
+    let value = try await scheduler.exclusive {
+        await timeline.add("exclusive")
+        return 7
+    }
+    _ = await apply
+    #expect(value == 7)
+    #expect(await timeline.events == ["apply-start", "apply-end", "exclusive"])
 }

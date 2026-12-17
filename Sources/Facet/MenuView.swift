@@ -28,9 +28,20 @@ struct MenuView: View {
     // MARK: Sections
 
     private var statusLine: some View {
-        HStack(spacing: 6) {
-            Circle().fill(statusColor).frame(width: 8, height: 8)
-            Text(statusText).font(.callout).lineLimit(2)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Circle().fill(statusColor).frame(width: 8, height: 8)
+                Text(statusText).font(.callout).lineLimit(2)
+            }
+            if let notice = model.status.notice {
+                HStack(alignment: .top) {
+                    Text(notice).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button { model.dismissNotice() } label: { Image(systemName: "xmark") }
+                        .buttonStyle(.plain).foregroundStyle(.secondary)
+                        .help(Text("Dismiss"))
+                }
+            }
         }
     }
 
@@ -53,6 +64,7 @@ struct MenuView: View {
                 .buttonStyle(.plain)
             }
         }
+        .disabled(model.status.isRefocusing)
     }
 
     private var sliders: some View {
@@ -61,7 +73,7 @@ struct MenuView: View {
                 ControlRow(spec: spec)
             }
         }
-        .disabled(!model.connected)
+        .disabled(!model.connected || model.status.isRefocusing)
     }
 
     @ViewBuilder
@@ -91,22 +103,21 @@ struct MenuView: View {
     // MARK: Status
 
     private var statusColor: Color {
-        switch model.status {
-        case .ok: .green
-        case .notConnected: .gray
-        case .mismatch, .composerRunning: .orange
-        case .refocusing, .message: .blue
+        if model.status.isRefocusing { return .blue }
+        switch model.status.camera {
+        case .ok: return .green
+        case .notConnected: return .gray
+        case .mismatch, .composerRunning: return .orange
         }
     }
 
     private var statusText: String {
-        switch model.status {
-        case .notConnected: String(localized: "Opal C1 not connected")
-        case .ok: String(localized: "Opal C1: \(model.working.name)")
-        case .mismatch: String(localized: "Some settings did not stick. Choose the preset again.")
-        case .composerRunning: String(localized: "Opal Composer is running and overrides these settings. Quit it to use Facet.")
-        case .refocusing: String(localized: "Refocusing…")
-        case .message(let text): text
+        if model.status.isRefocusing { return String(localized: "Refocusing…") }
+        switch model.status.camera {
+        case .notConnected: return String(localized: "Opal C1 not connected")
+        case .ok: return String(localized: "Opal C1: \(model.working.name)")
+        case .mismatch: return String(localized: "Some settings did not stick. Choose the preset again.")
+        case .composerRunning: return String(localized: "Opal Composer is running and overrides these settings. Quit it to use Facet.")
         }
     }
 }
@@ -125,7 +136,7 @@ private struct ControlRow: View {
                 if spec.id == .focus {
                     Button("Refocus") { model.refocus() }
                         .controlSize(.small)
-                        .disabled(model.status == .refocusing)
+                        .disabled(model.status.isRefocusing)
                 }
             }
             Slider(value: binding, in: displayRange, step: 1)

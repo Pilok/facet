@@ -33,3 +33,5 @@
 "Preset name" = "Nom du preset";
 "OK" = "OK";
 "Cancel" = "Annuler";
+"Not enough detail to focus. Add light or face the camera, then try again." = "Pas assez de détails pour faire le point. Ajoute de la lumière ou place-toi face à la caméra, puis réessaie.";
+"Dismiss" = "Fermer";

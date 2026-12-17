@@ -7,11 +7,6 @@ import ServiceManagement
 
 @MainActor
 final class AppModel: ObservableObject {
-    enum Status: Equatable {
-        case notConnected, ok, mismatch, composerRunning, refocusing
-        case message(String)
-    }
-
     nonisolated static let composerBundleID = "com.opalcamera.Opal.v2"
     /// Wait after a plug-in before writing, so a burst of arrivals applies once.
     nonisolated static let arrivalSettle: Duration = .milliseconds(800)
@@ -22,16 +17,17 @@ final class AppModel: ObservableObject {
     /// Controls written on every apply but never shown.
     static let hiddenControls: Set<ControlID> = [.powerLine, .whiteBalanceAuto, .focusAuto]
 
-    @Published private(set) var connected = false
+    var connected: Bool { status.connected }
     @Published private(set) var library: PresetLibrary
     @Published private(set) var working: Preset
     @Published private(set) var isDirty = false
-    @Published private(set) var status: Status = .notConnected
+    @Published private(set) var status = StatusModel()
     @Published private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     private let store: PresetStore
     private var monitor: DeviceMonitor?
-    private var device: IOKitUVCDevice?
+    /// One camera handle, used only inside scheduler work, so never by two writers at once.
+    private let slot = DeviceSlot(profile: .opalC1)
     private var scheduler: ApplyScheduler!
     private var observers: [NSObjectProtocol] = []
 
@@ -41,12 +37,12 @@ final class AppModel: ObservableObject {
         let (library, recovered) = store.load()
         self.library = library
         self.working = library.preset(named: library.lastUsed) ?? library.presets[0]
-        let profile = self.profile
+        let profile = self.profile, slot = self.slot
         scheduler = ApplyScheduler(settle: Self.arrivalSettle) { preset in
-            await Task.detached { Self.applyOnce(preset, profile: profile) }.value
+            slot.apply(preset, profile: profile)
         }
         if recovered != nil {
-            status = .message(String(localized: "Presets file was unreadable; a backup was kept."))
+            status.post(String(localized: "Presets file was unreadable; a backup was kept."))
             try? store.save(library)
         }
         observeComposer()
@@ -58,7 +54,7 @@ final class AppModel: ObservableObject {
     // MARK: Display
 
     var iconName: String {
-        switch status {
+        switch status.camera {
         case .mismatch, .composerRunning: "exclamationmark.triangle"
         default: "camera.aperture"
         }
@@ -76,38 +72,24 @@ final class AppModel: ObservableObject {
 
     enum ApplyReason { case arrival, presetChange }
 
-    /// Writes the working preset to the camera. Arrivals are coalesced by the scheduler;
-    /// preset changes apply at once.
+    /// Writes the working preset to the camera, through the single camera queue.
+    /// Arrivals wait and coalesce; a preset change applies at once and supersedes them.
+    /// The preset is read when the write runs, so the latest choice wins.
     func applyWorking(_ reason: ApplyReason) {
-        guard connected else { status = .notConnected; return }
-        if composerIsRunning { status = .composerRunning; return }
-        let preset = working
+        guard connected else { return }
+        if composerIsRunning { status.composerBlocking(); return }
+        let settle: Duration? = reason == .arrival ? nil : .zero
         Task {
-            let outcome: ApplyOutcome?
-            switch reason {
-            case .arrival: outcome = await scheduler.request(preset)
-            case .presetChange:
-                let profile = self.profile
-                outcome = await Task.detached { Self.applyOnce(preset, profile: profile) }.value
-            }
-            guard let outcome else { return }  // superseded by a newer arrival
-            switch outcome {
-            case .ok: status = .ok
-            case .mismatched: status = .mismatch
-            case .disconnected: device = nil; status = .notConnected
-            }
+            let outcome = await scheduler.request({ await MainActor.run { self.working } }, settle: settle)
+            guard let outcome else { return }  // superseded by a newer request
+            status.applied(outcome)
         }
     }
 
-    nonisolated private static func applyOnce(_ preset: Preset, profile: DeviceProfile) -> ApplyOutcome {
-        guard let device = try? IOKitUVCDevice.open(profile: profile) else { return .disconnected }
-        return ApplyEngine.apply(preset, profile: profile, to: device)
-    }
-
     private func deviceChanged(_ isConnected: Bool) {
-        connected = isConnected
-        device = nil
-        if isConnected { applyWorking(.arrival) } else { status = .notConnected }
+        status.connectionChanged(isConnected)
+        slot.reset()
+        if isConnected { applyWorking(.arrival) }
     }
 
     // MARK: Intents
@@ -120,29 +102,35 @@ final class AppModel: ObservableObject {
         applyWorking(.presetChange)
     }
 
-    /// Live write from a slider. The value goes to the camera at once and into the
-    /// working preset; the saved preset only changes on Save.
+    /// Live write from a slider. The value goes to the camera and into the working
+    /// preset; the saved preset only changes on Save. The write reads the latest value
+    /// when it runs, so a fast drag ends on the slider's final position.
     func set(_ id: ControlID, raw: Int) {
-        guard let spec = profile.spec(id) else { return }
+        guard let spec = profile.spec(id), !status.isRefocusing else { return }
         let value = Conversions.clamp(raw, to: spec)
         guard working.values[id] != value else { return }
         working.values[id] = value
         isDirty = working != library.preset(named: working.name)
         guard connected, !composerIsRunning else { return }
-        do {
-            try openDevice().write(spec, value: value)
-            if status == .mismatch || status == .notConnected { status = .ok }
-        } catch UVCError.disconnected {
-            device = nil
-            status = .notConnected
-        } catch {
-            status = .mismatch
+        let slot = self.slot
+        Task {
+            do {
+                try await scheduler.exclusive {
+                    guard let latest = await MainActor.run(body: { self.working.values[id] }) else { return }
+                    try slot.write(spec, value: latest)
+                }
+                if status.camera == .mismatch { status.applied(.ok) }
+            } catch UVCError.disconnected {
+                slot.reset()
+                status.applied(.disconnected)
+            } catch {
+                status.applied(.mismatched([id]))
+            }
         }
     }
 
     func saveToCurrent() {
-        mutate { try $0.update(working) }
-        isDirty = false
+        if mutate({ try $0.update(working) }) { isDirty = false }
     }
 
     func newPreset(named name: String) {
@@ -167,36 +155,48 @@ final class AppModel: ObservableObject {
     }
 
     func refocus() {
-        guard connected, status != .refocusing else { return }
-        status = .refocusing
-        let profile = self.profile
+        guard !composerIsRunning, status.refocusStarted() else { return }
+        status.dismissNotice()
+        let profile = self.profile, slot = self.slot
         Task {
+            defer { status.refocusEnded() }
             do {
-                let value = try await Task.detached { () async throws -> Int in
-                    let device = try IOKitUVCDevice.open(profile: profile)
-                    let refocuser = Refocuser(device: device, profile: profile,
-                                              grabber: FrameGrabber(deviceName: profile.name), settle: Self.refocusSettle)
-                    return try await refocuser.run()
-                }.value
-                working.values[.focus] = value
-                isDirty = working != library.preset(named: working.name)
-                status = .message(String(localized: "Focus set: \(value)"))
+                let value = try await scheduler.exclusive { () async throws -> Int in
+                    let refocuser = Refocuser(device: try slot.device(), profile: profile,
+                                              grabber: FrameGrabber(deviceName: profile.name), settle: AppModel.refocusSettle)
+                    let value = try await refocuser.run()
+                    // Recorded before the queue moves on, so a pending arrival applies this focus.
+                    await MainActor.run { self.recordFocus(value) }
+                    return value
+                }
+                status.post(String(localized: "Focus set: \(value)"))
             } catch RefocusError.cameraBusy {
-                status = .message(String(localized: "Camera busy, try again outside a call."))
+                status.post(String(localized: "Camera busy, try again outside a call."))
             } catch RefocusError.permissionDenied {
-                status = .message(String(localized: "Camera access denied. Allow Facet in System Settings › Privacy & Security › Camera."))
+                status.post(String(localized: "Camera access denied. Allow Facet in System Settings › Privacy & Security › Camera."))
+            } catch FocusSearchError.noContrast {
+                status.post(String(localized: "Not enough detail to focus. Add light or face the camera, then try again."))
+            } catch RefocusError.disconnected, UVCError.disconnected {
+                slot.reset()
+                status.applied(.disconnected)
             } catch {
-                connected = monitor?.isPresent ?? false
-                status = connected ? .message(String(localized: "Refocus failed.")) : .notConnected
+                status.post(String(localized: "Refocus failed."))
             }
         }
     }
+
+    private func recordFocus(_ value: Int) {
+        working.values[.focus] = value
+        isDirty = working != library.preset(named: working.name)
+    }
+
+    func dismissNotice() { status.dismissNotice() }
 
     func setLaunchAtLogin(_ on: Bool) {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            status = .message(String(localized: "Could not change the login item."))
+            status.post(String(localized: "Could not change the login item."))
         }
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
@@ -213,9 +213,9 @@ final class AppModel: ObservableObject {
             library = copy
             return true
         } catch let error as PresetError {
-            status = .message(Self.text(for: error))
+            status.post(Self.text(for: error))
         } catch {
-            status = .message(String(localized: "Could not save presets."))
+            status.post(String(localized: "Could not save presets."))
         }
         return false
     }
@@ -227,13 +227,6 @@ final class AppModel: ObservableObject {
         case .notFound: String(localized: "Preset not found.")
         case .lastPreset: String(localized: "The last preset cannot be deleted.")
         }
-    }
-
-    private func openDevice() throws -> IOKitUVCDevice {
-        if let device { return device }
-        let opened = try IOKitUVCDevice.open(profile: profile)
-        device = opened
-        return opened
     }
 
     private var composerIsRunning: Bool {
@@ -249,5 +242,37 @@ final class AppModel: ObservableObject {
                 MainActor.assumeIsolated { self?.applyWorking(.presetChange) }
             })
         }
+    }
+}
+
+/// Holds the open camera handle. Touched only from work queued on `ApplyScheduler`,
+/// which runs one item at a time; the lock covers `reset()` from the main actor.
+final class DeviceSlot: @unchecked Sendable {
+    private let profile: DeviceProfile
+    private let lock = NSLock()
+    private var handle: IOKitUVCDevice?
+
+    init(profile: DeviceProfile) { self.profile = profile }
+
+    func device() throws -> IOKitUVCDevice {
+        try lock.withLock {
+            if let handle { return handle }
+            let opened = try IOKitUVCDevice.open(profile: profile)
+            handle = opened
+            return opened
+        }
+    }
+
+    func reset() { lock.withLock { handle = nil } }
+
+    func write(_ spec: ControlSpec, value: Int) throws {
+        do { try device().write(spec, value: value) } catch UVCError.disconnected { reset(); throw UVCError.disconnected }
+    }
+
+    func apply(_ preset: Preset, profile: DeviceProfile) -> ApplyOutcome {
+        guard let device = try? device() else { return .disconnected }
+        let outcome = ApplyEngine.apply(preset, profile: profile, to: device)
+        if outcome == .disconnected { reset() }
+        return outcome
     }
 }

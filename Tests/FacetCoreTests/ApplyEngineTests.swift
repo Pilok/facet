@@ -57,7 +57,7 @@ private var seedPreset: Preset { PresetLibrary.seeded(profile: profile, name: "D
 @Test func leavesControlsAbsentFromPresetUntouched() {
     let device = FakeDevice()
     #expect(ApplyEngine.apply(Preset(name: "Focus only", values: [.focus: 80]), profile: profile, to: device) == .ok)
-    #expect(Set(device.writes.map(\.spec.id)) == [.focus, .powerLine])
+    #expect(Set(device.writes.map(\.spec.id)) == [.focus, .focusAuto, .whiteBalanceAuto, .powerLine])
 }
 
 @Test func forcesPowerLineWhenPresetOmitsIt() {
@@ -73,7 +73,26 @@ private var seedPreset: Preset { PresetLibrary.seeded(profile: profile, name: "D
 }
 
 @Test func ignoresControlsMissingFromProfile() {
+    let small = DeviceProfile(name: "Focus only", vendorID: 1, productID: 1, videoControlInterface: 1, controls: [profile.spec(.focus)!])
     let device = FakeDevice()
-    #expect(ApplyEngine.apply(Preset(name: "Sharp", values: [.sharpness: 3, .focus: 80]), profile: profile, to: device) == .ok)
-    #expect(!device.writes.contains { $0.spec.id == .sharpness })
+    #expect(ApplyEngine.apply(Preset(name: "Sharp", values: [.sharpness: 3, .focus: 80]), profile: small, to: device) == .ok)
+    #expect(device.writes.map(\.spec.id) == [.focus])
+}
+
+@Test func switchesAutoModesOffBeforeManualWrites() {
+    // On the C1 both auto modes are on at power-up and lock the manual controls.
+    let device = FakeDevice(initial: [.whiteBalanceAuto: 1, .focusAuto: 1], lockedWhileAuto: [.whiteBalance: .whiteBalanceAuto, .focus: .focusAuto])
+    #expect(ApplyEngine.apply(seedPreset, profile: profile, to: device) == .ok)
+    #expect(device.value(.whiteBalance) == 3600)
+    #expect(device.value(.focus) == 146)
+    #expect(device.value(.focusAuto) == 0)
+}
+
+@Test func skipsManualControlWhenPresetKeepsAutoOn() {
+    var preset = seedPreset
+    preset.values[.focusAuto] = 1
+    let device = FakeDevice(initial: [.focusAuto: 1], lockedWhileAuto: [.focus: .focusAuto])
+    #expect(ApplyEngine.apply(preset, profile: profile, to: device) == .ok)
+    #expect(device.writeCount(.focus) == 0)
+    #expect(device.value(.focusAuto) == 1)
 }

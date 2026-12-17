@@ -23,12 +23,18 @@ public enum ApplyEngine {
     }
 
     /// Controls to write, in profile order, with values clamped to each control's range.
-    /// Controls absent from the preset are left alone, except the power line frequency,
-    /// which falls back to the profile seed so flicker filtering is always set.
+    /// Controls absent from the preset are left alone, except `alwaysApplied` ones, which
+    /// fall back to their seed. A manual control whose auto mode stays on is skipped:
+    /// the camera would refuse it.
     static func targets(for preset: Preset, profile: DeviceProfile) -> [(spec: ControlSpec, value: Int)] {
-        profile.controls.compactMap { spec in
-            guard let value = preset.values[spec.id] ?? (spec.id == .powerLine ? spec.seed : nil) else { return nil }
+        let planned: [(spec: ControlSpec, value: Int)] = profile.controls.compactMap { spec in
+            guard let value = preset.values[spec.id] ?? (spec.alwaysApplied ? spec.seed : nil) else { return nil }
             return (spec, Conversions.clamp(value, to: spec))
+        }
+        let autoOn = Set(planned.filter { $0.value != 0 }.map(\.spec.id))
+        return planned.filter { target in
+            guard let mode = target.spec.autoMode else { return true }
+            return !autoOn.contains(mode)
         }
     }
 

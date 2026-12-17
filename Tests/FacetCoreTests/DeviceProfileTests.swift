@@ -18,7 +18,10 @@ import Testing
         (.contrast, .processingUnit, 3, 0x03, 2, 0...100, 50),
         (.saturation, .processingUnit, 3, 0x07, 2, 0...100, 55),
         (.whiteBalance, .processingUnit, 3, 0x0A, 2, 2810...6500, 3600),
+        (.sharpness, .processingUnit, 3, 0x08, 2, 0...4, 0),
+        (.whiteBalanceAuto, .processingUnit, 3, 0x0B, 1, 0...1, 0),
         (.powerLine, .processingUnit, 3, 0x05, 1, 0...2, 1),
+        (.focusAuto, .cameraTerminal, 1, 0x08, 1, 0...1, 0),
         (.focus, .cameraTerminal, 1, 0x06, 2, 0...255, 146),
     ]
     #expect(p.controls.count == expected.count)
@@ -40,4 +43,17 @@ import Testing
         case .processingUnit: #expect(spec.unitID == 3)
         }
     }
+}
+
+@Test func autoModesComeBeforeTheControlsTheyLock() {
+    let ids = DeviceProfile.opalC1.controls.map(\.id)
+    #expect(ids.firstIndex(of: .whiteBalanceAuto)! < ids.firstIndex(of: .whiteBalance)!)
+    #expect(ids.firstIndex(of: .focusAuto)! < ids.firstIndex(of: .focus)!)
+    #expect(DeviceProfile.opalC1.spec(.whiteBalance)?.autoMode == .whiteBalanceAuto)
+    #expect(DeviceProfile.opalC1.spec(.focus)?.autoMode == .focusAuto)
+}
+
+@Test func alwaysAppliedControlsAreTheHiddenOnes() {
+    let always = Set(DeviceProfile.opalC1.controls.filter(\.alwaysApplied).map(\.id))
+    #expect(always == [.powerLine, .whiteBalanceAuto, .focusAuto])
 }

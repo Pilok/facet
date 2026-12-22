@@ -38,6 +38,16 @@ public actor ApplyScheduler {
         await request({ preset })
     }
 
+    /// Applies after a plug-in, then once more `confirmAfter` later: the C1 accepts writes
+    /// while it is still booting, then puts its image controls back to factory values.
+    /// Any newer request cancels what is left of the sequence.
+    public func arrival(_ make: @escaping @Sendable () async -> Preset, confirmAfter: Duration, report: @Sendable (ApplyOutcome) async -> Void) async {
+        guard let first = await request(make) else { return }
+        await report(first)
+        guard let second = await request(make, settle: confirmAfter) else { return }
+        await report(second)
+    }
+
     /// Runs `work` after every apply or exclusive work queued before it.
     public func exclusive<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) async throws -> T {
         let previous = tail

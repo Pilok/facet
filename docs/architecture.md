@@ -40,14 +40,14 @@ Every write to the camera (preset apply, slider move, refocus) goes through `App
 ## Apply flow
 
 1. `DeviceMonitor` reports an arrival (plug, app launch with the camera present, wake).
-2. `ApplyScheduler` waits 800 ms; a newer arrival in that window replaces the older one, so a burst applies once. Choosing a preset applies at once and cancels any arrival still waiting.
+2. `ApplyScheduler` waits 800 ms; a newer arrival in that window replaces the older one, so a burst applies once. Choosing a preset applies at once and cancels any arrival still waiting. An arrival applies a second time 3 s later, because the C1 can undo writes made while it boots (see `uvc-control-map.md`).
 3. `ApplyEngine` writes each control of the preset in profile order, clamped to its range: auto modes are switched off before the manual controls they lock. It reads every value back, retries the mismatched ones once, and reports `ok`, `mismatched` or `disconnected`.
 
 Settings that the camera resets at power-up and the user never sees (power line filter, white balance auto, focus auto) are written on every apply.
 
 ## Refocus flow
 
-`Refocuser` opens the video at 1080p, finds the largest face once (else the centred 40 %), then `FocusController` switches focus auto off, sweeps Focus Absolute from 0 to 255 in steps of 16 and around the best position in steps of 4, and measures the variance of the Laplacian on that region after each move. It keeps the sharpest position. When every position scores about the same (dark or featureless scene) the sweep is refused rather than parking the lens on an arbitrary value. On any error the focus value from before the sweep is written back. The camera is released when the sweep ends.
+`Refocuser` opens the video at 1080p, finds the largest face once (else the centred 40 %), then `FocusController` switches focus auto off, sweeps Focus Absolute over the profile's range (110 to 255 on the C1) in steps of 16 and around the best position in steps of 4, and measures the variance of the Laplacian on that region after each move. It keeps the sharpest position. When every position scores about the same (dark or featureless scene) the sweep is refused rather than parking the lens on an arbitrary value. On any error the focus value from before the sweep is written back. The camera is released when the sweep ends.
 
 ## Why the extension unit is off-limits
 

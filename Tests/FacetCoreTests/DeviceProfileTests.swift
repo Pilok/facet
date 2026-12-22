@@ -22,7 +22,7 @@ import Testing
         (.whiteBalanceAuto, .processingUnit, 3, 0x0B, 1, 0...1, 0),
         (.powerLine, .processingUnit, 3, 0x05, 1, 0...2, 1),
         (.focusAuto, .cameraTerminal, 1, 0x08, 1, 0...1, 0),
-        (.focus, .cameraTerminal, 1, 0x06, 2, 0...255, 146),
+        (.focus, .cameraTerminal, 1, 0x06, 2, 110...255, 146),
     ]
     #expect(p.controls.count == expected.count)
     for (id, kind, unitID, selector, length, range, seed) in expected {

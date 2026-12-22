@@ -21,7 +21,7 @@ The Opal C1 enumerates as a standard UVC camera (USB `03e7:f63d`, VideoControl i
 | `whiteBalance` | White Balance Temperature (PU) | 0x0A | 2 | 2810...6500 K | 3600 | White balance (K) |
 | `powerLine` | Power Line Frequency (PU) | 0x05 | 1 | 0...2 | 1 (50 Hz) | Antiband |
 | `focusAuto` | Focus, Auto (CT) | 0x08 | 1 | 0...1 | 0 | none |
-| `focus` | Focus Absolute (CT) | 0x06 | 2 | 0...255 | 146 | Focus |
+| `focus` | Focus Absolute (CT) | 0x06 | 2 | 110...255 | 146 | Focus |
 
 Also present and not used: Hue (PU 0x06, −180...180), Gain (PU 0x04, 100...1600, `SET_CUR` refused), AE Mode (CT 0x02, left untouched), Exposure Time Absolute (CT 0x04).
 
@@ -44,3 +44,11 @@ Unit 4 is a vendor Extension Unit with 64 controls whose meaning is not document
 ## Never send GET_DEF
 
 On the Opal C1, `GET_DEF` (0x87) on a Processing Unit control has a side effect: the camera writes the default value into the control. Measured request by request on Brightness, Saturation, 0x01 (exposure), Power Line Frequency and White Balance Temperature Auto. `GET_CUR`, `GET_MIN`, `GET_MAX` and `GET_RES` have no such effect, and the focus controls are not affected. Facet only sends `GET_CUR` and `SET_CUR`.
+
+## Focus range
+
+`GET_MIN` answers 0, but the camera raises any focus below 110 to 110 (read back after every write of a full sweep). The profile therefore starts at 110.
+
+## Right after plug-in
+
+The camera accepts writes a few milliseconds after it appears, then puts its Processing Unit controls back to factory values within the next second; focus is kept. A preset applied that early is lost. Facet waits 800 ms, applies, and applies once more 3 s later.

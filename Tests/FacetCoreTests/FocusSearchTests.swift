@@ -51,9 +51,9 @@ private actor PositionLog {
 @Test func refocusWritesBestValueLast() async throws {
     let device = FakeDevice(initial: [.focus: 146])
     let best = try await FocusController.refocus(device: device, profile: .opalC1, settle: .zero) {
-        Double(500 - abs(device.value(.focus)! - 60))
+        Double(500 - abs(device.value(.focus)! - 160))
     }
-    #expect(abs(best - 60) <= 4)
+    #expect(abs(best - 160) <= 4)
     #expect(device.writes.last?.value == best)
     #expect(device.value(.focus) == best)
     #expect(device.writes.allSatisfy { [.focus, .focusAuto].contains($0.spec.id) })
@@ -83,9 +83,9 @@ private actor PositionLog {
 @Test func refocusSwitchesFocusAutoOffFirst() async throws {
     let device = FakeDevice(initial: [.focus: 130, .focusAuto: 1], lockedWhileAuto: [.focus: .focusAuto])
     let best = try await FocusController.refocus(device: device, profile: .opalC1, settle: .zero) {
-        Double(500 - abs(device.value(.focus)! - 100))
+        Double(500 - abs(device.value(.focus)! - 200))
     }
-    #expect(abs(best - 100) <= 4)
+    #expect(abs(best - 200) <= 4)
     #expect(device.writes.first?.spec.id == .focusAuto)
     #expect(device.value(.focusAuto) == 0)
 }
@@ -119,4 +119,16 @@ private actor PositionLog {
 @Test func realSceneIsAccepted() async throws {
     let best = try await FocusSearch.run { x in 25 + 420 * exp(-pow(Double(x - 144) / 30, 2)) }
     #expect(best == 144)
+}
+
+/// The C1 raises any focus below 110 to 110: sweeping there measures the same position again.
+@Test func refocusStaysInsideTheProfileRange() async throws {
+    let device = FakeDevice(initial: [.focus: 146])
+    let best = try await FocusController.refocus(device: device, profile: .opalC1, settle: .zero) {
+        Double(500 - abs(device.value(.focus)! - 110))
+    }
+    let written = device.writes.filter { $0.spec.id == .focus }.map(\.value)
+    #expect(best == 110)
+    #expect(written.allSatisfy { (110...255).contains($0) })
+    #expect(written.contains(255))
 }

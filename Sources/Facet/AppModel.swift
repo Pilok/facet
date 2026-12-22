@@ -10,6 +10,8 @@ final class AppModel: ObservableObject {
     nonisolated static let composerBundleID = "com.opalcamera.Opal.v2"
     /// Wait after a plug-in before writing, so a burst of arrivals applies once.
     nonisolated static let arrivalSettle: Duration = .milliseconds(800)
+    /// Second apply after a plug-in. The C1 was seen undoing an early apply within a second.
+    nonisolated static let arrivalConfirm: Duration = .seconds(3)
     /// Lens settle time per focus step during Refocus. Measured on the C1: 60 ms finds the
     /// same position as 120 ms, in 2.5 s instead of 4 s.
     nonisolated static let refocusSettle: Duration = .milliseconds(60)
@@ -79,11 +81,17 @@ final class AppModel: ObservableObject {
     func applyWorking(_ reason: ApplyReason) {
         guard connected else { return }
         if composerIsRunning { status.composerBlocking(); return }
-        let settle: Duration? = reason == .arrival ? nil : .zero
         Task {
-            let outcome = await scheduler.request({ await MainActor.run { self.working } }, settle: settle)
-            guard let outcome else { return }  // superseded by a newer request
-            status.applied(outcome)
+            let make: @Sendable () async -> Preset = { await MainActor.run { self.working } }
+            switch reason {
+            case .arrival:
+                await scheduler.arrival(make, confirmAfter: Self.arrivalConfirm) { outcome in
+                    await MainActor.run { self.status.applied(outcome) }
+                }
+            case .presetChange:
+                // nil: superseded by a newer request
+                if let outcome = await scheduler.request(make, settle: .zero) { status.applied(outcome) }
+            }
         }
     }
 

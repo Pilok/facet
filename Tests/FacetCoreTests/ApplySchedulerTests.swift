@@ -90,3 +90,33 @@ private actor Timeline {
     #expect(value == 7)
     #expect(await timeline.events == ["apply-start", "apply-end", "exclusive"])
 }
+
+private actor Outcomes {
+    var all: [ApplyOutcome] = []
+    func add(_ o: ApplyOutcome) { all.append(o) }
+}
+
+/// Measured on the C1: it accepts writes milliseconds after plug-in, then finishes booting
+/// and puts its image controls back to factory values within the next second.
+@Test func arrivalSurvivesACameraThatResetsItselfAfterTheFirstApply() async throws {
+    let camera = Box("factory")
+    let scheduler = ApplyScheduler(settle: .zero) { preset in camera.name = preset.name; return .ok }
+    let outcomes = Outcomes()
+    async let done: Void = scheduler.arrival({ Preset(name: "mine", values: [:]) }, confirmAfter: .milliseconds(80)) { await outcomes.add($0) }
+    try await Task.sleep(for: .milliseconds(30))
+    #expect(camera.name == "mine")
+    camera.name = "factory"
+    await done
+    #expect(camera.name == "mine")
+    #expect(await outcomes.all == [.ok, .ok])
+}
+
+@Test func newerChoiceCancelsTheArrivalConfirmation() async throws {
+    let calls = Calls()
+    let scheduler = ApplyScheduler(settle: .zero) { preset in await calls.record(preset.name); return .ok }
+    async let done: Void = scheduler.arrival({ Preset(name: "A", values: [:]) }, confirmAfter: .milliseconds(80)) { _ in }
+    try await Task.sleep(for: .milliseconds(30))
+    _ = await scheduler.request({ Preset(name: "B", values: [:]) }, settle: .zero)
+    await done
+    #expect(await calls.presets == ["A", "B"])
+}

@@ -6,7 +6,7 @@ public enum FocusSearchError: Error, Equatable {
 
 /// Two-pass search for the focus position that maximizes a sharpness measure.
 public enum FocusSearch {
-    public static let focusRange = 0...255
+    public static let defaultRange = 0...255
     static let coarseStep = 16
     static let fineSpan = 16
     static let fineStep = 4
@@ -16,15 +16,15 @@ public enum FocusSearch {
     /// with the lens covered, 25 on a fully blurred face, about 445 in focus.
     static let minimumScore = 5.0
 
-    /// 0, 16, ..., 240, then 255 so the far end is always tried.
-    public static func coarsePositions() -> [Int] {
+    /// Every 16 from the start of the range, then its end so the far end is always tried.
+    public static func coarsePositions(in focusRange: ClosedRange<Int> = defaultRange) -> [Int] {
         var positions = Array(stride(from: focusRange.lowerBound, through: focusRange.upperBound, by: coarseStep))
         if positions.last != focusRange.upperBound { positions.append(focusRange.upperBound) }
         return positions
     }
 
     /// `around` ± 16 in steps of 4, clamped to the focus range, without duplicates.
-    public static func finePositions(around center: Int) -> [Int] {
+    public static func finePositions(around center: Int, in focusRange: ClosedRange<Int> = defaultRange) -> [Int] {
         var seen = Set<Int>()
         return stride(from: center - fineSpan, through: center + fineSpan, by: fineStep)
             .map { min(max($0, focusRange.lowerBound), focusRange.upperBound) }
@@ -36,13 +36,13 @@ public enum FocusSearch {
     /// Throws `noContrast` when the best score is close to zero (covered lens, dark room)
     /// or when the best and worst scores are within 10 % of the best.
     /// Any error thrown by `measure` aborts the search and is rethrown.
-    public static func run(measure: (Int) async throws -> Double) async throws -> Int {
+    public static func run(in range: ClosedRange<Int> = defaultRange, measure: (Int) async throws -> Double) async throws -> Int {
         var scores: [Int: Double] = [:]
         func best() -> Int {
             scores.max { a, b in a.value < b.value || (a.value == b.value && a.key > b.key) }!.key
         }
-        for x in coarsePositions() { scores[x] = try await measure(x) }
-        for x in finePositions(around: best()) where scores[x] == nil { scores[x] = try await measure(x) }
+        for x in coarsePositions(in: range) { scores[x] = try await measure(x) }
+        for x in finePositions(around: best(), in: range) where scores[x] == nil { scores[x] = try await measure(x) }
         let top = scores[best()]!, bottom = scores.values.min()!
         guard top >= minimumScore, top - bottom > minimumContrast * top else { throw FocusSearchError.noContrast }
         return best()
@@ -66,8 +66,8 @@ public enum FocusController {
         }
         let start = try device.read(spec)
         do {
-            let best = try await FocusSearch.run { position in
-                try device.write(spec, value: Conversions.clamp(position, to: spec))
+            let best = try await FocusSearch.run(in: spec.range) { position in
+                try device.write(spec, value: position)
                 if settle > .zero { try await Task.sleep(for: settle) }
                 return try await measure()
             }

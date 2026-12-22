@@ -3,6 +3,7 @@ import Combine
 import FacetCore
 import FacetHardware
 import Foundation
+import os
 import ServiceManagement
 
 @MainActor
@@ -19,9 +20,14 @@ final class AppModel: ObservableObject {
     /// Time for the lens to reach the blurred position that makes the autofocus run again.
     nonisolated static let autofocusRestartSettle: Duration = .milliseconds(300)
 
+    /// Wait before auto mode measures: the image right after a preset change, and after a
+    /// plug-in the second apply (`arrivalSettle` + `arrivalConfirm`).
+    nonisolated static let autoSettle: Duration = .milliseconds(1500)
+    nonisolated static let autoArrivalSettle: Duration = .seconds(5)
+
     let profile = DeviceProfile.opalC1
     let preview = PreviewModel(grabber: FrameGrabber(deviceName: DeviceProfile.opalC1.name))
-    private var menuVisible = false
+    private(set) var menuVisible = false
     /// Controls without a slider of their own. Autofocus is the switch of the focus row.
     static let hiddenControls: Set<ControlID> = [.powerLine, .whiteBalanceAuto, .focusAuto]
 
@@ -29,6 +35,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var library: PresetLibrary
     @Published private(set) var working: Preset
     @Published private(set) var isDirty = false
+    /// In auto mode `working` starts as the target's settings and follows the light. It is never saved.
+    @Published private(set) var isAuto: Bool
+    @Published private(set) var isMeasuring = false
     @Published private(set) var status = StatusModel()
     @Published private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
 
@@ -38,6 +47,10 @@ final class AppModel: ObservableObject {
     private let slot = DeviceSlot(profile: .opalC1)
     private var scheduler: ApplyScheduler!
     private var observers: [NSObjectProtocol] = []
+    private var autoTask: Task<Void, Never>?
+    private var autoRun = 0
+    /// Read with: log show --last 1h --predicate 'subsystem == "io.github.pilok.facet"'
+    private let autoLog = Logger(subsystem: "io.github.pilok.facet", category: "auto")
 
     init() {
         defer { AppDelegate.model = self }
@@ -45,7 +58,8 @@ final class AppModel: ObservableObject {
                             seedName: String(localized: "Desk", comment: "Name of the preset created on first launch"))
         let (library, recovered) = store.load()
         self.library = library
-        self.working = library.preset(named: library.lastUsed) ?? library.presets[0]
+        self.isAuto = library.autoSelected
+        self.working = (library.autoSelected ? library.auto?.base : library.preset(named: library.lastUsed)) ?? library.presets[0]
         let profile = self.profile, slot = self.slot
         scheduler = ApplyScheduler(settle: Self.arrivalSettle) { preset in
             slot.apply(preset, profile: profile)
@@ -68,6 +82,11 @@ final class AppModel: ObservableObject {
         default: "camera.aperture"
         }
     }
+
+    var hasAutoTarget: Bool { library.auto != nil }
+    var currentName: String { isAuto ? String(localized: "Auto") : working.name }
+    /// Presets and sliders stay still while the camera is being measured.
+    var isBusy: Bool { status.isRefocusing || isMeasuring }
 
     var visibleControls: [ControlSpec] {
         profile.controls.filter { !Self.hiddenControls.contains($0.id) }
@@ -124,7 +143,11 @@ final class AppModel: ObservableObject {
         status.connectionChanged(isConnected)
         slot.reset()
         updatePreview()
-        if isConnected { applyWorking(.arrival) }
+        stopAuto()
+        guard isConnected else { return }
+        if isAuto, let auto = library.auto { working = auto.base }
+        applyWorking(.arrival)
+        startAuto(after: Self.autoArrivalSettle)
     }
 
     func menuVisibilityChanged(_ visible: Bool) {
@@ -138,17 +161,110 @@ final class AppModel: ObservableObject {
 
     func select(_ name: String) {
         guard let preset = library.preset(named: name) else { return }
+        stopAuto()
+        isAuto = false
         working = preset
         isDirty = false
         mutate { try $0.markUsed(name) }
         applyWorking(.presetChange)
     }
 
+    // MARK: Auto mode
+
+    func selectAuto() {
+        guard let auto = library.auto else { return }
+        stopAuto()
+        isAuto = true
+        working = auto.base
+        isDirty = false
+        mutate { try $0.selectAuto() }
+        applyWorking(.presetChange)
+        startAuto(after: Self.autoSettle)
+    }
+
+    /// Measures the face as it looks now, with the current settings, and keeps both as the target.
+    func captureAutoTarget() {
+        guard connected, preview.state == .live, !isAuto, !isBusy else { return }
+        status.dismissNotice()
+        isMeasuring = true
+        let grabber = preview.grabber, base = working
+        Task {
+            defer { isMeasuring = false }
+            var looks: [Look] = []
+            // The last slider move takes up to 0.5 s to show.
+            try? await Task.sleep(for: .milliseconds(500))
+            for _ in 0..<9 {
+                if let look = try? await grabber.faceLook() { looks.append(look) }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+            guard looks.count >= 5, let target = Look.median(of: looks) else {
+                status.post(String(localized: "No face in the image. Face the camera, then try again."))
+                return
+            }
+            logAuto(String(format: "target luma=%.0f warmth=%+.2f", target.luma, target.warmth))
+            if mutate({ $0.setAutoTarget(target, base: base) }) {
+                status.post(String(localized: "Target saved. Choose Auto in the list to use it."))
+            }
+        }
+    }
+
+    private func startAuto(after delay: Duration) {
+        guard isAuto, connected, let auto = library.auto else { return }
+        autoRun += 1
+        let pilot = AutoPilot(model: self, grabber: preview.grabber, deviceName: profile.name, run: autoRun)
+        let look = AutoLook(target: auto.target, base: auto.base, profile: profile)
+        logAuto(String(format: "start target luma=%.0f warmth=%+.2f", auto.target.luma, auto.target.warmth))
+        autoTask = Task {
+            try? await Task.sleep(for: delay)
+            await AutoLoop.run(look, on: pilot)
+        }
+    }
+
+    private func stopAuto() {
+        autoTask?.cancel()
+        autoTask = nil
+        autoRun += 1
+    }
+
+    /// One correction from the auto loop. Only the changed controls are written: a full preset
+    /// change would blur the image to restart the autofocus. Throws to end the loop's round.
+    func writeAuto(_ change: [ControlID: Int], run: Int) async throws {
+        let slot = self.slot
+        let specs = profile.controls.filter { change[$0.id] != nil }
+        do {
+            try await scheduler.exclusive {
+                // Checked when the write runs: a preset chosen meanwhile wins.
+                guard await self.acceptsAuto(run) else { throw CancellationError() }
+                for spec in specs {
+                    try slot.write(spec, value: change[spec.id]!)
+                    await MainActor.run { self.working.values[spec.id] = change[spec.id]! }
+                }
+            }
+            logAuto("write " + specs.map { "\($0.id.rawValue)=\(change[$0.id]!)" }.joined(separator: " "))
+            if status.camera == .mismatch { status.applied(.ok) }
+        } catch let error as CancellationError {
+            throw error
+        } catch UVCError.disconnected {
+            slot.reset()
+            status.applied(.disconnected)
+            throw UVCError.disconnected
+        } catch {
+            status.applied(.mismatched(specs.map(\.id)))
+            throw error
+        }
+    }
+
+    private func acceptsAuto(_ run: Int) -> Bool { isAuto && run == autoRun && connected && !composerIsRunning }
+
+    func logAuto(_ message: String) { autoLog.notice("\(message, privacy: .public)") }
+
+    // MARK: Settings
+
     /// Live write from a slider. The value goes to the camera and into the working
     /// preset; the saved preset only changes on Save. The write reads the latest value
     /// when it runs, so a fast drag ends on the slider's final position.
     func set(_ id: ControlID, raw: Int) {
-        guard let spec = profile.spec(id), !status.isRefocusing else { return }
+        guard let spec = profile.spec(id), !isBusy, !isAuto else { return }
         let value = Conversions.clamp(raw, to: spec)
         guard working.values[id] != value else { return }
         working.values[id] = value
@@ -176,7 +292,7 @@ final class AppModel: ObservableObject {
     /// Part of the preset. Turning it off puts the lens back on the preset's fixed focus,
     /// so the whole preset is applied rather than the switch alone.
     func setAutofocus(_ on: Bool) {
-        guard !status.isRefocusing else { return }
+        guard !isBusy, !isAuto else { return }
         working.values[.focusAuto] = on ? 1 : 0
         isDirty = working != library.preset(named: working.name)
         applyWorking(.presetChange)
@@ -208,7 +324,7 @@ final class AppModel: ObservableObject {
     }
 
     func refocus() {
-        guard !composerIsRunning, !autofocus, status.refocusStarted() else { return }
+        guard !composerIsRunning, !autofocus, !isAuto, !isMeasuring, status.refocusStarted() else { return }
         status.dismissNotice()
         let profile = self.profile, slot = self.slot, grabber = preview.grabber
         Task {

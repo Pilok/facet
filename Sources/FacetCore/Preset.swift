@@ -33,6 +33,14 @@ public enum PresetError: Error, Equatable {
     case emptyName, duplicateName, notFound, lastPreset
 }
 
+/// Auto mode: the look to hold, and the settings it was measured with.
+public struct AutoSettings: Codable, Equatable, Sendable {
+    public var target: Look
+    /// A copy, so that editing or deleting the preset it came from changes nothing here.
+    public var base: Preset
+    public var selected: Bool
+}
+
 /// All presets plus the one applied at the next plug-in.
 public struct PresetLibrary: Codable, Equatable, Sendable {
     public static let currentVersion = 1
@@ -40,6 +48,10 @@ public struct PresetLibrary: Codable, Equatable, Sendable {
     public var version: Int
     public var presets: [Preset]
     public var lastUsed: String
+    /// Optional, so files written before auto mode still load under the same version.
+    public private(set) var auto: AutoSettings?
+
+    public var autoSelected: Bool { auto?.selected ?? false }
 
     public init(version: Int = PresetLibrary.currentVersion, presets: [Preset], lastUsed: String) {
         self.version = version
@@ -87,6 +99,17 @@ public struct PresetLibrary: Codable, Equatable, Sendable {
     public mutating func markUsed(_ name: String) throws {
         guard index(of: name) != nil else { throw PresetError.notFound }
         lastUsed = name
+        auto?.selected = false
+    }
+
+    /// Keeps the current choice of mode.
+    public mutating func setAutoTarget(_ target: Look, base: Preset) {
+        auto = AutoSettings(target: target, base: base, selected: autoSelected)
+    }
+
+    public mutating func selectAuto() throws {
+        guard auto != nil else { throw PresetError.notFound }
+        auto?.selected = true
     }
 
     /// Repairs a decoded library whose `lastUsed` names no preset.

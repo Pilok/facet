@@ -39,3 +39,10 @@
 "Connect the Opal C1 to see the preview." = "Branche l'Opal C1 pour voir l'aperçu.";
 "No image from the camera. Trying again…" = "Aucune image de la caméra. Nouvel essai en cours…";
 "Histogram" = "Histogramme";
+"Auto" = "Auto";
+"Use this look as the Auto target" = "Prendre ce rendu comme cible";
+"Auto then keeps your face as bright and as warm as it is now." = "Auto garde ensuite ton visage aussi lumineux et de la même teinte que maintenant.";
+"Target saved. Choose Auto in the list to use it." = "Cible enregistrée. Choisis Auto dans la liste pour l'utiliser.";
+"No face in the image. Face the camera, then try again." = "Aucun visage dans l'image. Place-toi face à la caméra, puis réessaie.";
+"Measuring your face…" = "Mesure de ton visage…";
+"Auto adjusts exposure, brightness and white balance to keep your target. Choose a preset to change settings." = "Auto ajuste l'exposition, la luminosité et la balance des blancs pour garder ta cible. Choisis un preset pour modifier les réglages.";

@@ -18,8 +18,9 @@ public struct AutoLook: Sendable {
     /// A correction starts beyond `start` and ends within `stop`. Noise on a still face is ±5 and ±0.04.
     private static let lumaBand = (start: 12.0, stop: 6.0)
     private static let warmthBand = (start: 0.15, stop: 0.08)
-    private static let maxBrightnessStep = 15
-    private static let maxKelvinStep = 250
+    /// Small enough not to show as a jump during a call.
+    private static let maxBrightnessStep = 5
+    private static let maxKelvinStep = 100
     /// Brightness lifts the blacks, so it stays near the base preset.
     private static let brightnessAllowance = 45
     /// Luma change that shows the light has moved, so a rejected exposure step may be tried again.

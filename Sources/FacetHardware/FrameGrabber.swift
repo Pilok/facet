@@ -20,6 +20,9 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
     private var sequence = 0
     private var latest: GrayImage?
     private var latestHistogram: ImageHistogram?
+    /// The next frame is kept whole when somebody asks for it.
+    private var wantsWholeFrame = false
+    private var wholeFrame: WholeFrame?
     private var lease: CameraLease!
 
     public init(deviceName: String) {
@@ -47,6 +50,9 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
             throw RefocusError.permissionDenied
         }
     }
+
+    /// Time since the camera was last open here, `nil` while it is.
+    public var idleTime: Duration? { get async { await lease.idleTime } }
 
     public func start() async throws {
         try await authorize()
@@ -89,12 +95,27 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
         if session.isRunning { session.stopRunning() }
         for input in session.inputs { session.removeInput(input) }
         for output in session.outputs { session.removeOutput(output) }
-        lock.withLock { latest = nil; latestHistogram = nil }
+        lock.withLock { latest = nil; latestHistogram = nil; wantsWholeFrame = false; wholeFrame = nil }
     }
 
     /// A frame captured after this call.
     public func nextFrame() async throws -> GrayImage {
         try await nextFrame(timeout: .seconds(1))
+    }
+
+    /// How the largest face looks in a frame captured after this call, `nil` without a face.
+    public func faceLook() async throws -> Look? {
+        lock.withLock { wantsWholeFrame = true; wholeFrame = nil }
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(1)
+        while clock.now < deadline {
+            if let frame = lock.withLock({ () -> WholeFrame? in defer { wholeFrame = nil }; return wholeFrame }) {
+                // Off the frame queue: the first detection loads Vision's model.
+                return await Task.detached { FaceMeter.look(in: frame.buffer) }.value
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        throw RefocusError.disconnected
     }
 
     private func nextFrame(timeout: Duration) async throws -> GrayImage {
@@ -110,6 +131,7 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
 
     public func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
+        lock.withLock { if wantsWholeFrame { wholeFrame = WholeFrame(buffer: buffer); wantsWholeFrame = false } }
         CVPixelBufferLockBaseAddress(buffer, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
         guard let base = CVPixelBufferGetBaseAddressOfPlane(buffer, 0) else { return }
@@ -147,3 +169,6 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
         return histogram
     }
 }
+
+/// Read only, by one task at a time.
+private struct WholeFrame: @unchecked Sendable { let buffer: CVPixelBuffer }

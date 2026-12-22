@@ -16,7 +16,12 @@ struct MenuView: View {
             Divider()
             sliders
             Divider()
-            presetActions.disabled(model.status.isRefocusing)
+            if model.isAuto {
+                Text("Auto adjusts exposure, brightness and white balance to keep your target. Choose a preset to change settings.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            } else {
+                presetActions.disabled(model.isBusy)
+            }
             Divider()
             Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
             Button("Quit Facet") { NSApplication.shared.terminate(nil) }
@@ -50,23 +55,29 @@ struct MenuView: View {
     private var presetList: some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(model.library.presets, id: \.name) { preset in
-                Button {
-                    model.select(preset.name)
-                } label: {
-                    HStack {
-                        Image(systemName: "checkmark").opacity(preset.name == model.working.name ? 1 : 0)
-                        Text(preset.name)
-                        if preset.name == model.working.name && model.isDirty {
-                            Text("•").foregroundStyle(.secondary).help(Text("Unsaved changes"))
-                        }
-                        Spacer()
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
+                let current = !model.isAuto && preset.name == model.working.name
+                row(Text(preset.name), current: current, edited: current && model.isDirty) { model.select(preset.name) }
+            }
+            if model.hasAutoTarget {
+                row(Text("Auto"), current: model.isAuto) { model.selectAuto() }
             }
         }
-        .disabled(model.status.isRefocusing)
+        .disabled(model.isBusy)
+    }
+
+    private func row(_ name: Text, current: Bool, edited: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Image(systemName: "checkmark").opacity(current ? 1 : 0)
+                name
+                if edited {
+                    Text("•").foregroundStyle(.secondary).help(Text("Unsaved changes"))
+                }
+                Spacer()
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var sliders: some View {
@@ -75,7 +86,7 @@ struct MenuView: View {
                 ControlRow(spec: spec)
             }
         }
-        .disabled(!model.connected || model.status.isRefocusing)
+        .disabled(!model.connected || model.isBusy || model.isAuto)
     }
 
     @ViewBuilder
@@ -99,13 +110,14 @@ struct MenuView: View {
                 Button("Delete") { model.deleteCurrent() }
                     .disabled(model.library.presets.count < 2)
             }
+            AutoTargetButton(preview: model.preview)
         }
     }
 
     // MARK: Status
 
     private var statusColor: Color {
-        if model.status.isRefocusing { return .blue }
+        if model.isBusy { return .blue }
         switch model.status.camera {
         case .ok: return .green
         case .notConnected: return .gray
@@ -115,12 +127,25 @@ struct MenuView: View {
 
     private var statusText: String {
         if model.status.isRefocusing { return String(localized: "Refocusing…") }
+        if model.isMeasuring { return String(localized: "Measuring your face…") }
         switch model.status.camera {
         case .notConnected: return String(localized: "Opal C1 not connected")
-        case .ok: return String(localized: "Opal C1: \(model.working.name)")
+        case .ok: return String(localized: "Opal C1: \(model.currentName)")
         case .mismatch: return String(localized: "Some settings did not stick. Choose the preset again.")
         case .composerRunning: return String(localized: "Opal Composer is running and overrides these settings. Quit it to use Facet.")
         }
+    }
+}
+
+/// Its own view, because it follows the preview's state, which `AppModel` does not publish.
+private struct AutoTargetButton: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject var preview: PreviewModel
+
+    var body: some View {
+        Button("Use this look as the Auto target") { model.captureAutoTarget() }
+            .disabled(!model.connected || preview.state != .live)
+            .help(Text("Auto then keeps your face as bright and as warm as it is now."))
     }
 }
 

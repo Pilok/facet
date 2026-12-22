@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "lastUsed": "Day",
+  "presets": [
+    {"name": "Day", "values": {"brightness": 110, "contrast": 50, "exposure": 10, "focus": 150, "focusAuto": 1, "powerLine": 1, "saturation": 50, "sharpness": 0, "whiteBalance": 4300, "whiteBalanceAuto": 0}},
+    {"name": "Night", "values": {"brightness": 130, "contrast": 50, "exposure": 12, "focus": 150, "focusAuto": 1, "powerLine": 1, "saturation": 50, "sharpness": 0, "whiteBalance": 3700, "whiteBalanceAuto": 0}}
+  ],
+  "auto": {
+    "selected": false,
+    "target": {"luma": 121, "warmth": 0.07},
+    "base": {"name": "Day", "values": {"brightness": 110, "contrast": 50, "exposure": 10, "focus": 150, "focusAuto": 1, "powerLine": 1, "saturation": 50, "sharpness": 0, "whiteBalance": 4300, "whiteBalanceAuto": 0}}
+  }
+}

@@ -30,6 +30,7 @@ Requirements: macOS 14 or later, Xcode with Swift 6.
 
 ```bash
 swift test                 # unit tests
+./scripts/render-menu.sh   # draws the menu into dist/menu, no camera needed
 ./scripts/build-app.sh     # builds and signs dist/Facet.app
 cp -R dist/Facet.app /Applications/
 ```

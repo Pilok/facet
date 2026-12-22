@@ -56,3 +56,7 @@ The camera accepts writes a few milliseconds after it appears, then puts its Pro
 ## The camera's autofocus
 
 With Focus, Auto on, the C1 refocuses by itself: from a lens moved out of focus by hand, the image is sharp again in 0.3 to 1.2 s, and sharper than with the fixed focus 146 (Laplacian variance 316 to 455 against 294 in the same session). Facet leaves it on by default. Focus Absolute reads are not a position to rely on while it is on.
+
+It runs again only when the image is clearly out of focus. Switching Focus, Auto off and on with a roughly sharp image changes nothing (sharpness stable over 2.4 s, twice), and so does rewriting any other control. This is why `FocusController.restartAutofocus` sends the lens to 110 for 300 ms before switching the mode back on.
+
+Two apps can stream the C1 at the same time: a 1080p session opened while Photo Booth was showing the camera got 30 frames per second, and Photo Booth kept its image.

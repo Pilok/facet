@@ -123,7 +123,7 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
         }
     }
 
-    /// Reads one chroma sample out of four in each direction (one pixel in eight). The buffer is locked by the caller.
+    /// Reads one chroma sample out of four in each direction (one pixel in eight each way). The buffer is locked by the caller.
     private static func histogram(of buffer: CVPixelBuffer) -> ImageHistogram? {
         guard CVPixelBufferGetPlaneCount(buffer) == 2,
               let lumaBase = CVPixelBufferGetBaseAddressOfPlane(buffer, 0),

@@ -39,6 +39,8 @@
 "Connect the Opal C1 to see the preview." = "Connect the Opal C1 to see the preview.";
 "No image from the camera. Trying again…" = "No image from the camera. Trying again…";
 "Histogram" = "Histogram";
+"Too dark" = "Too dark";
+"Burnt" = "Burnt";
 "Auto" = "Auto";
 "Use this look as the Auto target" = "Use this look as the Auto target";
 "Auto then keeps your face as bright and as warm as it is now." = "Auto then keeps your face as bright and as warm as it is now.";

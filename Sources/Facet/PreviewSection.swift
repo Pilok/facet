@@ -23,7 +23,7 @@ struct PreviewSection: View {
             .frame(height: 164)
             .clipShape(RoundedRectangle(cornerRadius: 6))
             if connected {
-                HistogramView(histogram: preview.histogram).frame(height: 54)
+                HistogramView(histogram: preview.histogram)
             }
         }
     }
@@ -51,26 +51,62 @@ struct PreviewSection: View {
     }
 }
 
-/// Dark on the left, bright on the right. Red, green and blue areas under a luma line.
+/// Dark on the left, bright on the right. Red, green and blue areas under a luma line. The two
+/// ends where detail is lost are marked, and fill up with the share of the image that fell there.
 struct HistogramView: View {
+    /// Below this share, a dark corner or a lamp is no reason to change the settings.
+    private static let alertShare = 0.01
+    /// Share of the image that fills a marker to the top.
+    private static let fullShare = 0.1
     let histogram: ImageHistogram?
 
     var body: some View {
-        Canvas { context, size in
-            guard let histogram, histogram.displayPeak > 0 else { return }
-            let peak = Double(histogram.displayPeak)
-            for (bins, color) in [(histogram.red, Color.red), (histogram.green, .green), (histogram.blue, .blue)] {
-                var area = Self.line(bins, peak: peak, in: size)
-                area.addLine(to: CGPoint(x: size.width, y: size.height))
-                area.addLine(to: CGPoint(x: 0, y: size.height))
-                area.closeSubpath()
-                context.fill(area, with: .color(color.opacity(0.35)))
+        VStack(spacing: 3) {
+            Canvas { context, size in
+                let crushed = ImageHistogram.crushedLevels, burnt = ImageHistogram.burntLevels
+                let ends = [
+                    (CGRect(x: 0, y: 0, width: size.width * (crushed.upperBound + 1) / 256, height: size.height), histogram?.crushedShare ?? 0),
+                    (CGRect(x: size.width * burnt.lowerBound / 256, y: 0, width: size.width * (256 - burnt.lowerBound) / 256, height: size.height), histogram?.burntShare ?? 0),
+                ]
+                for (end, _) in ends { context.fill(Path(end), with: .color(.primary.opacity(0.1))) }
+                if let histogram, histogram.displayPeak > 0 {
+                    let peak = Double(histogram.displayPeak)
+                    for (bins, color) in [(histogram.red, Color.red), (histogram.green, .green), (histogram.blue, .blue)] {
+                        var area = Self.line(bins, peak: peak, in: size)
+                        area.addLine(to: CGPoint(x: size.width, y: size.height))
+                        area.addLine(to: CGPoint(x: 0, y: size.height))
+                        area.closeSubpath()
+                        context.fill(area, with: .color(color.opacity(0.35)))
+                    }
+                    context.stroke(Self.line(histogram.luma, peak: peak, in: size), with: .color(.primary), lineWidth: 1)
+                }
+                for (end, share) in ends where share >= Self.alertShare {
+                    let height = size.height * max(0.15, min(1, share / Self.fullShare))
+                    context.fill(Path(CGRect(x: end.minX, y: size.height - height, width: end.width, height: height)), with: .color(.orange))
+                }
             }
-            context.stroke(Self.line(histogram.luma, peak: peak, in: size), with: .color(.primary), lineWidth: 1)
+            .frame(height: 54)
+            .background(Color.primary.opacity(0.06))
+            .clipShape(RoundedRectangle(cornerRadius: 4))
+            .accessibilityLabel(Text("Histogram"))
+            HStack {
+                end("Too dark", share: histogram?.crushedShare)
+                Spacer()
+                end("Burnt", share: histogram?.burntShare)
+            }
+            .font(.caption)
         }
-        .background(Color.primary.opacity(0.06))
-        .clipShape(RoundedRectangle(cornerRadius: 4))
-        .accessibilityLabel(Text("Histogram"))
+    }
+
+    private func end(_ name: LocalizedStringKey, share: Double?) -> some View {
+        let alert = (share ?? 0) >= Self.alertShare
+        return HStack(spacing: 3) {
+            if alert { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
+            Text(name)
+            Text(share.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "-").monospacedDigit()
+        }
+        .foregroundStyle(alert ? .primary : .secondary)
+        .accessibilityElement(children: .combine)
     }
 
     private static func line(_ bins: [Int], peak: Double, in size: CGSize) -> Path {

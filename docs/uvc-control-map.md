@@ -60,3 +60,18 @@ With Focus, Auto on, the C1 refocuses by itself: from a lens moved out of focus 
 It runs again only when the image is clearly out of focus. Switching Focus, Auto off and on with a roughly sharp image changes nothing (sharpness stable over 2.4 s, twice), and so does rewriting any other control. This is why `FocusController.restartAutofocus` sends the lens to 110 for 300 ms before switching the mode back on.
 
 Two apps can stream the C1 at the same time: a 1080p session opened while Photo Booth was showing the camera got 30 frames per second, and Photo Booth kept its image.
+
+## Effect on a face
+
+Measured once in daylight, on the face, from exposure raw 10, brightness 110, white balance 4314 K. Luma is 0 to 255, warmth is log2 of red over blue. Every change settles within 0.5 s.
+
+| Change | Luma (121 at start) | Warmth (+0.07 at start) |
+|---|---|---|
+| Exposure 12 | 83 | unchanged |
+| Exposure 9 | 240 | unchanged |
+| Exposure 7 | 228 | unchanged |
+| Brightness +20 / -20 | 147 / 92 | unchanged |
+| White balance +600 K / -600 K | 127 / 114 | +0.64 / -1.0 |
+
+Exposure is not one even step per unit: 10 to 9 jumps from 121 to 240. `AutoLook` therefore adjusts brightness first and remembers an exposure step that had to be undone.
+

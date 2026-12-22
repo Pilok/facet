@@ -206,7 +206,7 @@ private struct PreviewLayerView: NSViewRepresentable {
     }
 }
 
-/// Reports whether the window holding this view is on screen. `onAppear` and `onDisappear`
+/// Reports whether the window holding this view is on screen, and keeps it as tall as the menu. `onAppear` and `onDisappear`
 /// follow the life of the view, which a menu bar window may keep between two openings.
 struct WindowVisibility: NSViewRepresentable {
     let onChange: @MainActor (Bool) -> Void
@@ -215,6 +215,7 @@ struct WindowVisibility: NSViewRepresentable {
     func updateNSView(_ view: NSView, context: Context) {}
 
     private final class Probe: NSView {
+        private static let tolerance: CGFloat = 12
         private let onChange: @MainActor (Bool) -> Void
         private var observer: NSObjectProtocol?
 
@@ -239,6 +240,29 @@ struct WindowVisibility: NSViewRepresentable {
 
         private func report() {
             onChange(window?.occlusionState.contains(.visible) ?? false)
+            fitWindow()
+        }
+
+        override func layout() {
+            super.layout()
+            fitWindow()
+        }
+
+        /// The menu bar window grows with its content but does not shrink with it, as when the
+        /// camera is unplugged: the menu then floats in the middle of an empty panel. This view
+        /// is the menu's background, so it has the menu's height. Once shrunk here, the window also
+        /// has to grow here: SwiftUI may still believe it is tall enough.
+        private func fitWindow() {
+            // Later: a window must not be resized during its own layout.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let window = self.window, self.bounds.height > 0 else { return }
+                let spare = window.frame.height - self.bounds.height
+                guard abs(spare) > Self.tolerance else { return }
+                var frame = window.frame
+                frame.origin.y += spare
+                frame.size.height -= spare
+                window.setFrame(frame, display: true)
+            }
         }
     }
 }

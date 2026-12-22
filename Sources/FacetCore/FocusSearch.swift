@@ -10,8 +10,11 @@ public enum FocusSearch {
     static let coarseStep = 16
     static let fineSpan = 16
     static let fineStep = 4
-    /// Relative spread below which the scene is judged featureless (to tune on hardware).
+    /// Relative spread below which the scene is judged featureless.
     static let minimumContrast = 0.1
+    /// Best score below which there is nothing to focus on. Measured on the C1: under 0.1
+    /// with the lens covered, 25 on a fully blurred face, about 445 in focus.
+    static let minimumScore = 5.0
 
     /// 0, 16, ..., 240, then 255 so the far end is always tried.
     public static func coarsePositions() -> [Int] {
@@ -30,7 +33,8 @@ public enum FocusSearch {
 
     /// Measures every coarse position, then the fine positions around the best one,
     /// never measuring the same position twice. Returns the sharpest position.
-    /// Throws `noContrast` when the best and worst scores are within 10 % of the best.
+    /// Throws `noContrast` when the best score is close to zero (covered lens, dark room)
+    /// or when the best and worst scores are within 10 % of the best.
     /// Any error thrown by `measure` aborts the search and is rethrown.
     public static func run(measure: (Int) async throws -> Double) async throws -> Int {
         var scores: [Int: Double] = [:]
@@ -40,7 +44,7 @@ public enum FocusSearch {
         for x in coarsePositions() { scores[x] = try await measure(x) }
         for x in finePositions(around: best()) where scores[x] == nil { scores[x] = try await measure(x) }
         let top = scores[best()]!, bottom = scores.values.min()!
-        guard top - bottom > minimumContrast * abs(top) else { throw FocusSearchError.noContrast }
+        guard top >= minimumScore, top - bottom > minimumContrast * top else { throw FocusSearchError.noContrast }
         return best()
     }
 }

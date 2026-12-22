@@ -1,3 +1,4 @@
+import Foundation
 import Testing
 @testable import FacetCore
 
@@ -18,13 +19,13 @@ private struct Busy: Error {}
 }
 
 @Test func findsPeakOfSyntheticCurve() async throws {
-    let best = try await FocusSearch.run { x in Double(-abs(x - 151)) }
+    let best = try await FocusSearch.run { x in Double(500 - abs(x - 151)) }
     #expect(abs(best - 151) <= 4)
 }
 
 @Test func measuresEachPositionOnce() async throws {
     let seen = PositionLog()
-    _ = try await FocusSearch.run { x in await seen.add(x); return Double(-abs(x - 151)) }
+    _ = try await FocusSearch.run { x in await seen.add(x); return Double(500 - abs(x - 151)) }
     let positions = await seen.positions
     #expect(positions.count == Set(positions).count)
     #expect(positions.count <= 17 + 8)
@@ -50,7 +51,7 @@ private actor PositionLog {
 @Test func refocusWritesBestValueLast() async throws {
     let device = FakeDevice(initial: [.focus: 146])
     let best = try await FocusController.refocus(device: device, profile: .opalC1, settle: .zero) {
-        Double(-abs(device.value(.focus)! - 60))
+        Double(500 - abs(device.value(.focus)! - 60))
     }
     #expect(abs(best - 60) <= 4)
     #expect(device.writes.last?.value == best)
@@ -82,7 +83,7 @@ private actor PositionLog {
 @Test func refocusSwitchesFocusAutoOffFirst() async throws {
     let device = FakeDevice(initial: [.focus: 130, .focusAuto: 1], lockedWhileAuto: [.focus: .focusAuto])
     let best = try await FocusController.refocus(device: device, profile: .opalC1, settle: .zero) {
-        Double(-abs(device.value(.focus)! - 100))
+        Double(500 - abs(device.value(.focus)! - 100))
     }
     #expect(abs(best - 100) <= 4)
     #expect(device.writes.first?.spec.id == .focusAuto)
@@ -104,4 +105,18 @@ private actor PositionLog {
         _ = try await FocusController.refocus(device: device, profile: .opalC1, settle: .zero) { 0 }
     }
     #expect(device.value(.focus) == 146)
+}
+
+/// Measured on the C1 with the lens covered: scores are sensor noise close to 0, so their
+/// relative spread is large although there is nothing to focus on.
+@Test func coveredLensIsRefusedDespiteLargeRelativeSpread() async {
+    await #expect(throws: FocusSearchError.noContrast) {
+        _ = try await FocusSearch.run { x in x == 16 ? 0.04 : 0.01 }
+    }
+}
+
+/// Measured on the C1 facing a person: about 445 in focus, 25 to 52 out of focus.
+@Test func realSceneIsAccepted() async throws {
+    let best = try await FocusSearch.run { x in 25 + 420 * exp(-pow(Double(x - 144) / 30, 2)) }
+    #expect(best == 144)
 }

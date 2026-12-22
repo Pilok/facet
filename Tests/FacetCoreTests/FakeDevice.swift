@@ -9,11 +9,14 @@ final class FakeDevice: UVCDevice, @unchecked Sendable {
     private let ignored: Set<ControlID>
     private let failing: Set<ControlID>
     private let disconnectAfterWrites: Int?
+    /// Writes silently lost, counted from 1.
+    private let dropWrites: Set<Int>
     /// Control → auto mode that makes the device refuse writes to it while non-zero.
     private let lockedWhileAuto: [ControlID: ControlID]
     private var _writes: [(spec: ControlSpec, value: Int)] = []
 
-    init(dropFirstWriteFor: Set<ControlID> = [], ignoreWritesFor: Set<ControlID> = [], failWritesFor: Set<ControlID> = [], disconnectAfterWrites: Int? = nil, initial: [ControlID: Int] = [:], lockedWhileAuto: [ControlID: ControlID] = [:]) {
+    init(dropWrites: Set<Int> = [], dropFirstWriteFor: Set<ControlID> = [], ignoreWritesFor: Set<ControlID> = [], failWritesFor: Set<ControlID> = [], disconnectAfterWrites: Int? = nil, initial: [ControlID: Int] = [:], lockedWhileAuto: [ControlID: ControlID] = [:]) {
+        self.dropWrites = dropWrites
         self.lockedWhileAuto = lockedWhileAuto
         self.dropped = dropFirstWriteFor
         self.ignored = ignoreWritesFor
@@ -42,6 +45,7 @@ final class FakeDevice: UVCDevice, @unchecked Sendable {
         try lock.withLock {
             if isDisconnected { throw UVCError.disconnected }
             _writes.append((spec, value))
+            if dropWrites.contains(_writes.count) { return }
             if failing.contains(spec.id) { throw UVCError.requestFailed(-536870212) }
             if let mode = lockedWhileAuto[spec.id], (values[mode] ?? 0) != 0 { throw UVCError.requestFailed(-536854449) }
             if ignored.contains(spec.id) { return }

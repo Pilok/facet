@@ -65,10 +65,19 @@ public enum FocusController {
             try device.write(spec, value: spec.range.lowerBound)
             if settle > .zero { try await Task.sleep(for: settle) }
         } catch {
-            try? device.write(modeSpec, value: 1)
+            try? handBack(modeSpec, on: device)
             throw error
         }
-        try device.write(modeSpec, value: 1)
+        try handBack(modeSpec, on: device)
+    }
+
+    /// Read back and retried once: a lost write would leave the image blurred.
+    private static func handBack(_ mode: ControlSpec, on device: UVCDevice) throws {
+        for _ in 0..<2 {
+            try device.write(mode, value: 1)
+            if try device.read(mode) == 1 { return }
+        }
+        throw UVCError.unsupported
     }
 
     public static func refocus(

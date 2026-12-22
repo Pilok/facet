@@ -16,7 +16,7 @@ struct MenuView: View {
             Divider()
             sliders
             Divider()
-            presetActions
+            presetActions.disabled(model.status.isRefocusing)
             Divider()
             Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
             Button("Quit Facet") { NSApplication.shared.terminate(nil) }

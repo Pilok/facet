@@ -11,6 +11,7 @@ public actor ApplyScheduler {
     private let apply: @Sendable (Preset) async -> ApplyOutcome
     private var generation = 0
     private var tail: Task<Void, Never>?
+    private var bootingUntil: ContinuousClock.Instant?
 
     public init(settle: Duration, apply: @escaping @Sendable (Preset) async -> ApplyOutcome) {
         self.settle = settle
@@ -19,11 +20,12 @@ public actor ApplyScheduler {
 
     /// Returns the outcome, or `nil` when a newer request superseded this one.
     public func request(_ make: @escaping @Sendable () async -> Preset, settle: Duration? = nil) async -> ApplyOutcome? {
-        generation += 1
-        let mine = generation
-        let wait = settle ?? self.settle
+        await run(make, after: settle ?? self.settle, as: nextGeneration())
+    }
+
+    private func run(_ make: @escaping @Sendable () async -> Preset, after wait: Duration, as mine: Int) async -> ApplyOutcome? {
         if wait > .zero { try? await Task.sleep(for: wait) }
-        guard mine == generation else { return nil }
+        guard isLatest(mine) else { return nil }
         let previous = tail
         let apply = self.apply
         let task = Task {
@@ -42,11 +44,36 @@ public actor ApplyScheduler {
     /// while it is still booting, then puts its image controls back to factory values.
     /// Any newer request cancels what is left of the sequence.
     public func arrival(_ make: @escaping @Sendable () async -> Preset, confirmAfter: Duration, report: @Sendable (ApplyOutcome) async -> Void) async {
+        bootingUntil = .now + settle + confirmAfter
         guard let first = await request(make) else { return }
         await report(first)
         guard let second = await request(make, settle: confirmAfter) else { return }
         await report(second)
     }
+
+    /// Applies the user's choice at once, then runs `followUp` in the queue unless a newer
+    /// request arrived. While the camera may still be booting, the choice is applied once more
+    /// `confirmAfter` later, for the same reason as in `arrival`.
+    public func change(_ make: @escaping @Sendable () async -> Preset, confirmAfter: Duration, report: @Sendable (ApplyOutcome) async -> Void, followUp: @escaping @Sendable () async -> Void) async {
+        let booting = bootingUntil.map { ContinuousClock.now < $0 } ?? false
+        let mine = nextGeneration()
+        guard let first = await run(make, after: .zero, as: mine) else { return }
+        await report(first)
+        guard first != .disconnected else { return }
+        _ = try? await exclusive {
+            guard await self.isLatest(mine) else { return }
+            await followUp()
+        }
+        guard booting, isLatest(mine), let second = await request(make, settle: confirmAfter) else { return }
+        await report(second)
+    }
+
+    private func nextGeneration() -> Int {
+        generation += 1
+        return generation
+    }
+
+    private func isLatest(_ mine: Int) -> Bool { mine == generation }
 
     /// Runs `work` after every apply or exclusive work queued before it.
     public func exclusive<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) async throws -> T {

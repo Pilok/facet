@@ -34,7 +34,7 @@ struct PreviewSection: View {
         } else {
             switch preview.state {
             case .denied: message("Camera access denied. Allow Facet in System Settings › Privacy & Security › Camera.", icon: "lock")
-            case .busy: message("No image from the camera. Close and reopen this menu to try again.", icon: "exclamationmark.triangle")
+            case .busy: message("No image from the camera. Trying again…", icon: "exclamationmark.triangle")
             case .off, .starting, .live: ProgressView().controlSize(.small).colorScheme(.dark)
             }
         }

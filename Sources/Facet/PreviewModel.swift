@@ -11,6 +11,8 @@ final class PreviewModel: ObservableObject {
     /// Right after a plug-in the camera answers on USB before macOS lists it as a video device.
     nonisolated static let retryDelay: Duration = .milliseconds(500)
     nonisolated static let histogramPeriod: Duration = .milliseconds(100)
+    /// Polls without a new frame, or after a failure, before the camera is opened again (2 s).
+    nonisolated static let pollsBeforeRetry = 20
 
     @Published private(set) var state: State = .off
     @Published private(set) var histogram: ImageHistogram?
@@ -30,27 +32,44 @@ final class PreviewModel: ObservableObject {
     /// One loop owns the camera: opening and closing never overlap, whatever the menu does.
     private func run() async {
         while wanted {
-            state = .starting
+            if state != .busy { state = .starting }
             do {
+                try await grabber.authorize()
+                // The menu closes behind the permission prompt.
+                guard wanted else { break }
                 try await grabber.start()
             } catch RefocusError.disconnected {
                 try? await Task.sleep(for: Self.retryDelay)
                 continue
+            } catch RefocusError.permissionDenied {
+                state = .denied
+                while wanted { await poll() }
+                continue
             } catch {
-                state = error as? RefocusError == .permissionDenied ? .denied : .busy
-                // Shown until the menu closes; the next opening tries again.
-                while wanted { try? await Task.sleep(for: Self.histogramPeriod) }
+                state = .busy
+                for _ in 0..<Self.pollsBeforeRetry where wanted { await poll() }
                 continue
             }
             state = .live
-            while wanted {
-                histogram = grabber.histogram
-                try? await Task.sleep(for: Self.histogramPeriod)
-            }
+            await follow()
             state = .off
             histogram = nil
             await grabber.stop()
         }
         state = .off
     }
+
+    /// Until the menu closes or the video stops, as after a quick unplug and replug.
+    private func follow() async {
+        var lastFrame = grabber.frameCount, stalled = 0
+        while wanted, stalled < Self.pollsBeforeRetry {
+            histogram = grabber.histogram
+            await poll()
+            let frame = grabber.frameCount
+            stalled = frame == lastFrame ? stalled + 1 : 0
+            lastFrame = frame
+        }
+    }
+
+    private func poll() async { try? await Task.sleep(for: Self.histogramPeriod) }
 }

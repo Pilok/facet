@@ -60,3 +60,9 @@ The Opal C1 exposes a vendor Extension Unit (id 4) whose controls are undocument
 ## Adding a camera
 
 Add a `DeviceProfile` with the USB ids, the VideoControl interface number and a control table (UVC selector codes from the UVC 1.1 tables, ranges from `GET_MIN`/`GET_MAX`). Nothing else depends on the Opal C1.
+
+If no new frame arrives for 2 s the session is closed and opened again.
+
+## Preset changes
+
+`ApplyScheduler.change` applies the choice at once, then runs the autofocus restart in the same queue, unless a newer choice arrived. Within the boot window after a plug-in the choice is applied a second time, like an arrival. Quitting waits for the queue (2 s at most), so the lens is never left blurred.

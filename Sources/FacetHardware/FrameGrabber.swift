@@ -28,6 +28,8 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
         lease = CameraLease(open: { [unowned self] in try open() }, close: { [unowned self] in close() })
     }
 
+    /// Grows with every frame; a value that stays put means the video has stopped.
+    public var frameCount: Int { lock.withLock { sequence } }
     public var histogram: ImageHistogram? { lock.withLock { latestHistogram } }
 
     /// Create it once the camera is running: attaching a layer waits for a session that is starting.
@@ -35,7 +37,8 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
         AVCaptureVideoPreviewLayer(session: session)
     }
 
-    public func start() async throws {
+    /// Asks for camera access the first time.
+    public func authorize() async throws {
         switch AVCaptureDevice.authorizationStatus(for: .video) {
         case .authorized: break
         case .notDetermined:
@@ -43,6 +46,10 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
         default:
             throw RefocusError.permissionDenied
         }
+    }
+
+    public func start() async throws {
+        try await authorize()
         try await lease.acquire()
         // The first frame proves the camera is actually delivering.
         do { _ = try await nextFrame(timeout: .seconds(3)) } catch {

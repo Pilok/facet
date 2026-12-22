@@ -150,3 +150,16 @@ private actor PositionLog {
     }
     #expect(device.value(.focusAuto) == 1)
 }
+
+@Test func restartAutofocusRetriesALostHandBack() async throws {
+    let device = FakeDevice(dropWrites: [3], initial: [.focus: 146, .focusAuto: 1])
+    try await FocusController.restartAutofocus(device: device, profile: .opalC1, settle: .zero)
+    #expect(device.value(.focusAuto) == 1)
+}
+
+@Test func restartAutofocusReportsAHandBackThatNeverSticks() async {
+    let device = FakeDevice(dropWrites: [3, 4], initial: [.focus: 146, .focusAuto: 1])
+    await #expect(throws: (any Error).self) {
+        try await FocusController.restartAutofocus(device: device, profile: .opalC1, settle: .zero)
+    }
+}

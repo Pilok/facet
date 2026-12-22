@@ -120,3 +120,52 @@ private actor Outcomes {
     await done
     #expect(await calls.presets == ["A", "B"])
 }
+
+/// Choosing a preset right after plug-in must not lose the confirmation: the camera is
+/// still about to reset itself.
+@Test func changeDuringBootIsConfirmed() async throws {
+    let camera = Box("factory")
+    let scheduler = ApplyScheduler(settle: .milliseconds(20)) { preset in camera.name = preset.name; return .ok }
+    async let arrival: Void = scheduler.arrival({ Preset(name: "A", values: [:]) }, confirmAfter: .milliseconds(80)) { _ in }
+    try await Task.sleep(for: .milliseconds(5))
+    async let change: Void = scheduler.change({ Preset(name: "B", values: [:]) }, confirmAfter: .milliseconds(80), report: { _ in }, followUp: {})
+    try await Task.sleep(for: .milliseconds(20))
+    #expect(camera.name == "B")
+    camera.name = "factory"
+    _ = await (arrival, change)
+    #expect(camera.name == "B")
+}
+
+@Test func changeOutsideBootAppliesOnce() async throws {
+    let calls = Calls()
+    let scheduler = ApplyScheduler(settle: .zero) { preset in await calls.record(preset.name); return .ok }
+    await scheduler.change({ Preset(name: "B", values: [:]) }, confirmAfter: .milliseconds(40), report: { _ in }, followUp: {})
+    try await Task.sleep(for: .milliseconds(80))
+    #expect(await calls.presets == ["B"])
+}
+
+@Test func onlyTheLatestChangeRunsItsFollowUp() async throws {
+    let timeline = Timeline()
+    let scheduler = ApplyScheduler(settle: .zero) { _ in
+        try? await Task.sleep(for: .milliseconds(20))
+        return .ok
+    }
+    await withTaskGroup(of: Void.self) { group in
+        for name in ["1", "2", "3"] {
+            group.addTask {
+                await scheduler.change({ Preset(name: name, values: [:]) }, confirmAfter: .zero, report: { _ in }, followUp: { await timeline.add(name) })
+            }
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+    }
+    #expect(await timeline.events == ["3"])
+}
+
+@Test func followUpIsSkippedOnlyWhenTheCameraIsGone() async {
+    for (outcome, expected) in [(ApplyOutcome.ok, 1), (.mismatched([.contrast]), 1), (.disconnected, 0)] {
+        let timeline = Timeline()
+        let scheduler = ApplyScheduler(settle: .zero) { _ in outcome }
+        await scheduler.change({ Preset(name: "A", values: [:]) }, confirmAfter: .zero, report: { _ in }, followUp: { await timeline.add("run") })
+        #expect(await timeline.events.count == expected)
+    }
+}

@@ -40,6 +40,7 @@ final class AppModel: ObservableObject {
     private var observers: [NSObjectProtocol] = []
 
     init() {
+        defer { AppDelegate.model = self }
         store = PresetStore(fileURL: PresetStore.defaultFileURL(), profile: .opalC1,
                             seedName: String(localized: "Desk", comment: "Name of the preset created on first launch"))
         let (library, recovered) = store.load()
@@ -94,25 +95,23 @@ final class AppModel: ObservableObject {
                     await MainActor.run { self.status.applied(outcome) }
                 }
             case .presetChange:
-                // nil: superseded by a newer request
-                guard let outcome = await scheduler.request(make, settle: .zero) else { return }
-                status.applied(outcome)
-                if outcome == .ok { await restartAutofocus() }
+                await scheduler.change(make, confirmAfter: Self.arrivalConfirm) { outcome in
+                    await MainActor.run { self.status.applied(outcome) }
+                } followUp: {
+                    await self.restartAutofocus()
+                }
             }
         }
     }
 
     /// After a preset change the C1 keeps its lens where it was until something moves in front
-    /// of it. This makes it focus again at once, with a short blur.
+    /// of it. This makes it focus again at once, with a short blur. Runs inside the camera queue.
     private func restartAutofocus() async {
-        let profile = self.profile, slot = self.slot
+        guard autofocus, connected else { return }
+        let slot = self.slot
         do {
-            try await scheduler.exclusive {
-                // Read when the work runs: a newer choice may have turned autofocus off.
-                guard await MainActor.run(body: { self.autofocus && self.connected }) else { return }
-                try await FocusController.restartAutofocus(device: try slot.device(), profile: profile,
-                                                           settle: AppModel.autofocusRestartSettle)
-            }
+            try await FocusController.restartAutofocus(device: try slot.device(), profile: profile,
+                                                       settle: Self.autofocusRestartSettle)
         } catch UVCError.disconnected {
             slot.reset()
             status.applied(.disconnected)
@@ -243,6 +242,9 @@ final class AppModel: ObservableObject {
         working.values[.focus] = value
         isDirty = working != library.preset(named: working.name)
     }
+
+    /// Returns once everything queued for the camera has run.
+    func finishCameraWork() async { _ = try? await scheduler.exclusive {} }
 
     func dismissNotice() { status.dismissNotice() }
 

@@ -19,7 +19,8 @@ struct PreviewSection: View {
                     placeholder
                 }
             }
-            .aspectRatio(16 / 9, contentMode: .fit)
+            // A fixed height: the menu bar window sizes itself from ideal heights.
+            .frame(height: 164)
             .clipShape(RoundedRectangle(cornerRadius: 6))
             if connected {
                 HistogramView(histogram: preview.histogram).frame(height: 54)

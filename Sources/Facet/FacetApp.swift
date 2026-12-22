@@ -6,12 +6,17 @@ struct FacetApp: App {
     @StateObject private var model = AppModel()
 
     var body: some Scene {
-        MenuBarExtra {
+        MenuBarExtra(isInserted: iconInserted) {
             MenuView().environmentObject(model)
         } label: {
             Image(systemName: model.iconName)
                 .foregroundStyle(model.connected ? .primary : .secondary)
         }
         .menuBarExtraStyle(.window)
+    }
+
+    /// SwiftUI writes the same value back on every update: publishing it again would loop for ever.
+    private var iconInserted: Binding<Bool> {
+        Binding(get: { model.iconVisible }, set: { if $0 != model.iconVisible { model.iconVisible = $0 } })
     }
 }

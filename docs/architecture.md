@@ -52,6 +52,10 @@ Settings that the camera resets at power-up (power line filter, white balance au
 
 `Refocuser` uses the shared video session at 1080p, finds the largest face once (else the centred 40 %), then `FocusController` switches focus auto off, sweeps Focus Absolute over the profile's range (110 to 255 on the C1) in steps of 16 and around the best position in steps of 4, and measures the variance of the Laplacian on that region after each move. It keeps the sharpest position. When every position scores about the same (dark or featureless scene) the sweep is refused rather than parking the lens on an arbitrary value. On any error the focus value from before the sweep is written back. The camera is released when the sweep ends, unless the preview still uses it.
 
+## Menu bar icon
+
+Without the camera, the icon disappears 5 s after the menu is closed. Facet keeps running, at no cost, because it has to see the camera come back to apply the preset. Opening Facet again from the Finder shows the icon once more. SwiftUI writes `isInserted` back on every update, so `FacetApp` only lets real changes through: publishing the same value loops for ever.
+
 ## Preview and histogram
 
 `PreviewModel` holds the camera while the menu window is on screen (`WindowVisibility`) and the C1 is connected. One loop opens and closes it, so quick openings never overlap. `CameraLease` opens the session for its first user and closes it after the last: Refocus and the preview share it. The histogram is computed on one frame out of three, on one pixel out of eight in each direction. It also counts the pixels where detail is lost: luma at 15 or less, or any colour at 248 or more. From 1 % of the image, the matching end of the graph turns orange; it is full at 10 %.

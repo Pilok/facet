@@ -21,6 +21,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return .terminateLater
     }
 
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        Self.model?.showIcon()
+        return true
+    }
+
     private func reply(_ app: NSApplication) {
         guard !replied else { return }
         replied = true

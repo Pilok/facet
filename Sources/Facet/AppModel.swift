@@ -22,12 +22,17 @@ final class AppModel: ObservableObject {
 
     /// Wait before auto mode measures: the image right after a preset change, and after a
     /// plug-in the second apply (`arrivalSettle` + `arrivalConfirm`).
+    /// Without the camera, once the menu is closed. Long enough for a quick replug.
+    nonisolated static let iconDelay: Duration = .seconds(5)
     nonisolated static let autoSettle: Duration = .milliseconds(1500)
     nonisolated static let autoArrivalSettle: Duration = .seconds(5)
 
     let profile = DeviceProfile.opalC1
     let preview = PreviewModel(grabber: FrameGrabber(deviceName: DeviceProfile.opalC1.name))
     private(set) var menuVisible = false
+    /// Facet leaves the menu bar with the camera, and keeps running to see it come back.
+    @Published var iconVisible = true
+    private var iconTask: Task<Void, Never>?
     /// Controls without a slider of their own. Autofocus is the switch of the focus row.
     static let hiddenControls: Set<ControlID> = [.powerLine, .whiteBalanceAuto, .focusAuto]
 
@@ -72,6 +77,7 @@ final class AppModel: ObservableObject {
         let monitor = DeviceMonitor(profile: profile) { [weak self] connected in self?.deviceChanged(connected) }
         self.monitor = monitor
         monitor.start()
+        updateIcon()
     }
 
     // MARK: Display
@@ -143,6 +149,7 @@ final class AppModel: ObservableObject {
         status.connectionChanged(isConnected)
         slot.reset()
         updatePreview()
+        updateIcon()
         stopAuto()
         guard isConnected else { return }
         if isAuto, let auto = library.auto { working = auto.base }
@@ -153,6 +160,24 @@ final class AppModel: ObservableObject {
     func menuVisibilityChanged(_ visible: Bool) {
         menuVisible = visible
         updatePreview()
+        updateIcon()
+    }
+
+    /// Facet was opened again from the Finder: with the icon hidden, the only way to reach the menu.
+    func showIcon() {
+        iconVisible = true
+        updateIcon()
+    }
+
+    private func updateIcon() {
+        iconTask?.cancel()
+        iconTask = nil
+        if connected { if !iconVisible { iconVisible = true }; return }
+        guard !menuVisible else { return }
+        iconTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.iconDelay)
+            if !Task.isCancelled { self?.iconVisible = false }
+        }
     }
 
     private func updatePreview() { preview.setWanted(menuVisible && connected) }

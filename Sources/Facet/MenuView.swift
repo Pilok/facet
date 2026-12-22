@@ -144,7 +144,7 @@ private struct AutoTargetButton: View {
 
     var body: some View {
         Button("Use this look as the Auto target") { model.captureAutoTarget() }
-            .disabled(!model.connected || preview.state != .live)
+            .disabled(!model.connected || preview.state != .live || model.status.camera == .composerRunning)
             .help(Text("Auto then keeps your face as bright and as warm as it is now."))
     }
 }

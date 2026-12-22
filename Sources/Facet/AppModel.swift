@@ -185,7 +185,7 @@ final class AppModel: ObservableObject {
 
     /// Measures the face as it looks now, with the current settings, and keeps both as the target.
     func captureAutoTarget() {
-        guard connected, preview.state == .live, !isAuto, !isBusy else { return }
+        guard connected, preview.state == .live, !isAuto, !isBusy, !composerIsRunning else { return }
         status.dismissNotice()
         isMeasuring = true
         let grabber = preview.grabber, base = working
@@ -195,6 +195,8 @@ final class AppModel: ObservableObject {
             // The last slider move takes up to 0.5 s to show.
             try? await Task.sleep(for: .milliseconds(500))
             for _ in 0..<9 {
+                // The menu was closed or the camera unplugged.
+                guard preview.state == .live else { return }
                 if let look = try? await grabber.faceLook() { looks.append(look) }
                 try? await Task.sleep(for: .milliseconds(100))
             }
@@ -212,7 +214,7 @@ final class AppModel: ObservableObject {
     private func startAuto(after delay: Duration) {
         guard isAuto, connected, let auto = library.auto else { return }
         autoRun += 1
-        let pilot = AutoPilot(model: self, grabber: preview.grabber, deviceName: profile.name, run: autoRun)
+        let pilot = AutoPilot(model: self, grabber: preview.grabber, run: autoRun)
         let look = AutoLook(target: auto.target, base: auto.base, profile: profile)
         logAuto(String(format: "start target luma=%.0f warmth=%+.2f", auto.target.luma, auto.target.warmth))
         autoTask = Task {
@@ -234,15 +236,18 @@ final class AppModel: ObservableObject {
         let specs = profile.controls.filter { change[$0.id] != nil }
         do {
             try await scheduler.exclusive {
-                // Checked when the write runs: a preset chosen meanwhile wins.
-                guard await self.acceptsAuto(run) else { throw CancellationError() }
-                for spec in specs {
-                    try slot.write(spec, value: change[spec.id]!)
-                    await MainActor.run { self.working.values[spec.id] = change[spec.id]! }
+                // Checked and recorded in one go when the write runs, so a preset chosen
+                // before or during the write is never altered.
+                let accepted = await MainActor.run {
+                    guard self.acceptsAuto(run) else { return false }
+                    self.working.values.merge(change) { $1 }
+                    return true
                 }
+                guard accepted else { throw CancellationError() }
+                for spec in specs { try slot.write(spec, value: change[spec.id]!) }
             }
             logAuto("write " + specs.map { "\($0.id.rawValue)=\(change[$0.id]!)" }.joined(separator: " "))
-            if status.camera == .mismatch { status.applied(.ok) }
+            writeSucceeded()
         } catch let error as CancellationError {
             throw error
         } catch UVCError.disconnected {
@@ -254,6 +259,16 @@ final class AppModel: ObservableObject {
             throw error
         }
     }
+
+    /// A write that went through proves the camera answers again after an error.
+    private func writeSucceeded() {
+        if status.camera == .mismatch || status.camera == .notConnected { status.applied(.ok) }
+    }
+
+    /// Auto rests while the vendor app holds the settings.
+    var autoSeesMenu: Bool { menuVisible && !composerIsRunning }
+
+    func isCameraRunningForAuto() -> Bool { !composerIsRunning && CameraActivity.isRunning(deviceNamed: profile.name) }
 
     private func acceptsAuto(_ run: Int) -> Bool { isAuto && run == autoRun && connected && !composerIsRunning }
 
@@ -278,7 +293,7 @@ final class AppModel: ObservableObject {
                     guard let latest = await MainActor.run(body: { self.working.values[id] }) else { return }
                     try slot.write(spec, value: latest)
                 }
-                if status.camera == .mismatch { status.applied(.ok) }
+                writeSucceeded()
             } catch UVCError.disconnected {
                 slot.reset()
                 status.applied(.disconnected)

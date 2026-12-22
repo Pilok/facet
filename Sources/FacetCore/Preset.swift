@@ -59,6 +59,15 @@ public struct PresetLibrary: Codable, Equatable, Sendable {
         self.lastUsed = lastUsed
     }
 
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = try c.decode(Int.self, forKey: .version)
+        presets = try c.decode([Preset].self, forKey: .presets)
+        lastUsed = try c.decode(String.self, forKey: .lastUsed)
+        // A damaged target is dropped alone: it must not cost the user the presets.
+        auto = (try? c.decodeIfPresent(AutoSettings.self, forKey: .auto)) ?? nil
+    }
+
     /// A library holding one preset made of the profile's seed values.
     public static func seeded(profile: DeviceProfile, name: String) -> PresetLibrary {
         let values = Dictionary(uniqueKeysWithValues: profile.controls.map { ($0.id, $0.seed) })

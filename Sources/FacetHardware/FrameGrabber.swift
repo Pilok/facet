@@ -106,10 +106,11 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
     /// How the largest face looks in a frame captured after this call, `nil` without a face.
     public func faceLook() async throws -> Look? {
         lock.withLock { wantsWholeFrame = true; wholeFrame = nil }
+        defer { lock.withLock { wantsWholeFrame = false; wholeFrame = nil } }
         let clock = ContinuousClock()
         let deadline = clock.now + .seconds(1)
         while clock.now < deadline {
-            if let frame = lock.withLock({ () -> WholeFrame? in defer { wholeFrame = nil }; return wholeFrame }) {
+            if let frame = lock.withLock({ wholeFrame }) {
                 // Off the frame queue: the first detection loads Vision's model.
                 return await Task.detached { FaceMeter.look(in: frame.buffer) }.value
             }

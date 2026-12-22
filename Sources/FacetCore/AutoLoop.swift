@@ -28,7 +28,9 @@ public enum AutoLoop {
     static let ownStreamEcho: Duration = .seconds(3)
     private static let steadyMeasures = 3
     private static let missesAllowed = 5
-    private static let maxMeasures = 40
+    /// About 7 s. Facet cannot tell that a call has ended while it has the camera open itself,
+    /// so a long correction lets go, checks, and goes on.
+    private static let maxMeasures = 12
 
     /// Runs until the task is cancelled.
     public static func run(_ auto: AutoLook, on camera: some AutoCamera) async {
@@ -40,8 +42,8 @@ public enum AutoLoop {
                     await round(&auto, on: camera, forMenu: true)
                     try await camera.sleep(step)
                 } else if await isUsedByAnotherApp(camera) {
-                    await round(&auto, on: camera, forMenu: false)
-                    for _ in 0..<rest where await !camera.menuIsOpen() { try await camera.sleep(.seconds(1)) }
+                    let settled = await round(&auto, on: camera, forMenu: false)
+                    for _ in 0..<(settled ? rest : 0) where await !camera.menuIsOpen() { try await camera.sleep(.seconds(1)) }
                 } else {
                     try await camera.sleep(idle)
                 }
@@ -55,8 +57,10 @@ public enum AutoLoop {
     }
 
     /// Corrects until the look holds still, the face stays away, or the menu that asked for it closes.
-    private static func round(_ auto: inout AutoLook, on camera: some AutoCamera, forMenu: Bool) async {
-        guard (try? await camera.open()) != nil else { return }
+    /// Returns false when it stopped in the middle of a correction.
+    @discardableResult
+    private static func round(_ auto: inout AutoLook, on camera: some AutoCamera, forMenu: Bool) async -> Bool {
+        guard (try? await camera.open()) != nil else { return true }
         var steady = 0, misses = 0
         do {
             for _ in 0..<maxMeasures where steady < steadyMeasures && misses < missesAllowed {
@@ -70,7 +74,8 @@ public enum AutoLoop {
                 }
                 try await camera.sleep(step)
             }
-        } catch {}
+        } catch { steady = steadyMeasures } // A camera that fails is not asked again at once.
         await camera.close()
+        return steady > 0 || misses >= missesAllowed
     }
 }

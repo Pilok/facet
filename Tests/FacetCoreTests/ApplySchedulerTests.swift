@@ -169,3 +169,20 @@ private actor Outcomes {
         #expect(await timeline.events.count == expected)
     }
 }
+
+/// Quitting waits for the queue: work queued during the apply must run after the follow-up,
+/// or the app would quit with the lens blurred.
+@Test func followUpRunsBeforeWorkQueuedDuringTheApply() async throws {
+    actor Log { var lines: [String] = []; func add(_ s: String) { lines.append(s) } }
+    let log = Log()
+    let scheduler = ApplyScheduler(settle: .zero) { _ in
+        await log.add("apply"); try? await Task.sleep(for: .milliseconds(80)); return .ok
+    }
+    async let change: Void = scheduler.change({ Preset(name: "P", values: [:]) }, confirmAfter: .zero, report: { _ in }) {
+        await log.add("follow-up")
+    }
+    try await Task.sleep(for: .milliseconds(30))
+    try await scheduler.exclusive { await log.add("quit") }
+    await change
+    #expect(await log.lines == ["apply", "follow-up", "quit"])
+}

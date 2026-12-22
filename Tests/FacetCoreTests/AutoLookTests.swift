@@ -97,3 +97,58 @@ private func makeAuto() -> AutoLook { AutoLook(target: Look(luma: 121, warmth: 0
     _ = camera.run(&auto, steps: 80)
     for (id, value) in camera.values { #expect(DeviceProfile.opalC1.spec(id)!.range.contains(value)) }
 }
+
+/// Lamp, daylight, lamp again: a step that worked the first time must work the second time.
+@Test(arguments: [0.30, 0.35]) func autoWorksAgainWhenTheSameLightComesBack(lamp: Double) {
+    var camera = SimulatedCamera(), auto = makeAuto()
+    camera.face = { $0 <= 9 ? 240 : 121 - 19 * Double($0 - 10) } // the jump measured on the C1
+    for light in [lamp, 1, lamp, 1, lamp] {
+        camera.light = light
+        _ = camera.run(&auto, steps: 60)
+        #expect(abs(camera.look.luma - 121) <= 12)
+    }
+}
+
+/// Too dark for the target, but the colour can still be put right.
+@Test func autoCorrectsWarmthWhenLumaIsOutOfReach() {
+    var camera = SimulatedCamera(), auto = makeAuto()
+    camera.face = { _ in 40 }
+    camera.lightWarmth = 0.6
+    _ = camera.run(&auto, steps: 60)
+    #expect(abs(camera.look.warmth - 0.07) <= 0.15)
+}
+
+@Test func autoLeavesTheColourOfAClippedFaceAlone() {
+    var camera = SimulatedCamera(), auto = makeAuto()
+    camera.light = 20
+    camera.lightWarmth = 0.6
+    _ = camera.run(&auto, steps: 80)
+    #expect(camera.values[.whiteBalance] == 4314)
+}
+
+/// An exposure step is offset by brightness, so the face does not drop before it climbs.
+@Test(arguments: [0.2, 0.3]) func autoCrossesAnExposureStepWithoutAJump(light: Double) {
+    var camera = SimulatedCamera(), auto = makeAuto()
+    camera.light = light
+    var seen = [camera.look.luma]
+    for _ in 0..<80 {
+        camera.values.merge(auto.correction(for: camera.look, current: camera.values)) { $1 }
+        seen.append(camera.look.luma)
+    }
+    #expect(camera.values[.exposure]! < 10)
+    #expect(zip(seen, seen.dropFirst()).allSatisfy { abs($0 - $1) <= 15 })
+    #expect(abs(seen.last! - 121) <= 12)
+}
+
+/// Whatever the light, on both an even and the measured camera, a noisy face ends up still.
+@Test(arguments: [true, false]) func autoSettlesInAnyLight(even: Bool) {
+    for percent in stride(from: 2, through: 300, by: 2) {
+        var camera = SimulatedCamera(), auto = makeAuto()
+        if !even { camera.face = { $0 <= 9 ? 240 : 121 - 19 * Double($0 - 10) } }
+        camera.light = Double(percent) / 100
+        _ = camera.run(&auto, steps: 200, noise: 4)
+        let late = camera.run(&auto, steps: 60, noise: 4)
+        #expect(late.filter { $0[.exposure] != nil }.isEmpty, "light \(percent) %")
+        #expect(late.count <= 6, "light \(percent) %: \(late.count) writes")
+    }
+}

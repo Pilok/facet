@@ -8,11 +8,13 @@ public struct Look: Codable, Equatable, Sendable {
 /// Brings a face back to a chosen look by small corrections of the camera's settings.
 ///
 /// Brightness is the fine adjustment. When it reaches the end of its allowance, exposure moves
-/// one step and brightness starts again from the base preset. Warmth is corrected once luma is
-/// right, because a clipped face has no usable colour. Call it with a settled image each time.
+/// one step and brightness gives back what the step should bring. Warmth is corrected once luma
+/// is right or cannot get closer. Call it with a settled image each time.
 public struct AutoLook: Sendable {
     /// Luma levels gained per brightness unit, measured on the C1.
     private static let lumaPerBrightness = 1.35
+    /// Share of the luma error corrected at once: less than all, or noise makes brightness swing for ever.
+    private static let damping = 0.5
     /// Kelvin per unit of warmth. The C1 needs 600 to 1000 K; the low side avoids overshoot.
     private static let kelvinPerWarmth = 700.0
     /// A correction starts beyond `start` and ends within `stop`. Noise on a still face is ±5 and ±0.04.
@@ -25,6 +27,10 @@ public struct AutoLook: Sendable {
     private static let brightnessAllowance = 45
     /// Luma change that shows the light has moved, so a rejected exposure step may be tried again.
     private static let sceneChange = 25.0
+    /// Share of the face's luma that one brighter exposure step adds: one EV through a display gamma.
+    private static let lumaPerExposureStep = 0.37
+    /// Outside, too many pixels are clipped for a usable colour.
+    private static let usableLuma = 25.0...230.0
 
     private let target: Look
     private let base: Preset
@@ -46,7 +52,13 @@ public struct AutoLook: Sendable {
     public mutating func correction(for look: Look, current: [ControlID: Int]) -> [ControlID: Int] {
         let lumaError = target.luma - look.luma
         correctingLuma = abs(lumaError) > (correctingLuma ? Self.lumaBand.stop : Self.lumaBand.start)
-        if correctingLuma { return lumaCorrection(error: lumaError, luma: look.luma, current: current) }
+        if correctingLuma {
+            let change = lumaCorrection(error: lumaError, luma: look.luma, current: current)
+            if !change.isEmpty || !Self.usableLuma.contains(look.luma) { return change }
+        } else {
+            // The last exposure step served its purpose: undoing it later is not a rejection.
+            lastStep = nil
+        }
 
         let warmthError = target.warmth - look.warmth
         correctingWarmth = abs(warmthError) > (correctingWarmth ? Self.warmthBand.stop : Self.warmthBand.start)
@@ -61,7 +73,7 @@ public struct AutoLook: Sendable {
         let middle = base.values[.brightness] ?? spec.seed
         let low = max(spec.range.lowerBound, middle - Self.brightnessAllowance)
         let high = min(spec.range.upperBound, middle + Self.brightnessAllowance)
-        let step = Self.limited(error / Self.lumaPerBrightness, to: Self.maxBrightnessStep)
+        let step = Self.limited(error * Self.damping / Self.lumaPerBrightness, to: Self.maxBrightnessStep)
         let next = min(high, max(low, brightness + step))
         if next != brightness { return [.brightness: next] }
 
@@ -76,7 +88,10 @@ public struct AutoLook: Sendable {
             return [.exposure: to, .brightness: error > 0 ? low : high]
         }
         lastStep = (exposure, to, luma)
-        return [.exposure: to, .brightness: min(high, max(low, middle))]
+        let share = error > 0 ? Self.lumaPerExposureStep : 1 / (1 + Self.lumaPerExposureStep) - 1
+        let gain = share * max(0, luma - Self.lumaPerBrightness * Double(brightness - middle))
+        let offset = brightness - Int((gain / Self.lumaPerBrightness).rounded())
+        return [.exposure: to, .brightness: min(high, max(low, offset))]
     }
 
     private func changed(_ spec: ControlSpec, from old: Int, to new: Int) -> [ControlID: Int] {

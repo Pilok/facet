@@ -63,8 +63,10 @@ The target is a `Look` (mean luma, and log2 of red over blue, on the middle of t
 `AutoLoop` (tested on a fake camera and clock) decides when to look, `AutoLook` what to change, `AutoPilot` connects them to the camera:
 
 - **Menu open**: measures every 0.6 s, on the session the preview already holds.
-- **Another app has the camera running** (`CameraActivity`, CoreMediaIO, needs no camera access): opens the camera, corrects until three steady measures, releases it, looks again 30 s later. macOS also reports Facet's own stream, for 1 to 2 s after it stops, so the question is only asked 3 s after Facet let the camera go.
+- **Another app has the camera running** (`CameraActivity`, CoreMediaIO, needs no camera access): opens the camera, corrects until three steady measures, releases it, looks again 30 s later. A round lasts 12 measures at most (about 7 s), because Facet cannot see that a call has ended while it holds the camera; an unfinished correction goes on after a 3 to 4 s pause. macOS also reports Facet's own stream, for 1 to 2 s after it stops, so the question is only asked 3 s after Facet let the camera go.
 - **Otherwise** the camera stays off. No face, no correction.
+
+Brightness moves first, by at most 5 units and half the error at a time, so that noise does not make it swing. Exposure moves one step when brightness reaches its limit, with brightness offset by the expected gain.
 
 Corrections write only the controls that change, through the camera queue. They never go through a preset change, which would blur the image to restart the autofocus. A write is refused once the user has left Auto. Auto starts again from the target's settings when chosen and after each plug-in; its adjustments are never saved.
 

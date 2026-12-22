@@ -14,6 +14,7 @@ private actor Room: AutoCamera {
     var refusesToOpen: Bool
 
     private(set) var opened: [Double] = []
+    private(set) var closed: [Double] = []
     private(set) var writes: [(time: Double, change: [ControlID: Int])] = []
     private(set) var isOpen = false
     private var closedAt = -100.0
@@ -36,7 +37,7 @@ private actor Room: AutoCamera {
         if refusesToOpen { throw UVCError.disconnected }
         isOpen = true; opened.append(clock)
     }
-    func close() { isOpen = false; closedAt = clock }
+    func close() { isOpen = false; closedAt = clock; closed.append(clock) }
     func look() -> Look? { face ? Look(luma: luma, warmth: 0.07) : nil }
     func currentValues() -> [ControlID: Int] { values }
     func write(_ change: [ControlID: Int]) { values.merge(change) { $1 }; writes.append((clock, change)) }
@@ -123,4 +124,19 @@ private func run(_ room: Room) async {
     #expect(await lease.idleTime == nil)
     await lease.release()
     #expect(await lease.idleTime! < .seconds(5))
+}
+
+/// Hanging up during a large correction: the camera light goes off within seconds.
+@Test func autoReleasesTheCameraSoonAfterTheCallEnds() async {
+    let room = Room(light: 0.3, callUntil: 1, lifetime: 100)
+    await run(room)
+    #expect(await room.closed.last! <= 9)
+}
+
+/// A correction cut by that limit goes on after a short pause, not 30 s later.
+@Test func autoFinishesALargeCorrectionSoon() async {
+    let room = Room(light: 0.55, callUntil: 100, lifetime: 40)
+    await run(room)
+    #expect(await room.opened.count >= 2)
+    #expect(abs(await room.luma - 121) <= 12)
 }

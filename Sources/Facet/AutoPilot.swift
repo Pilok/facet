@@ -7,12 +7,11 @@ import Foundation
 struct AutoPilot: AutoCamera {
     let model: AppModel
     let grabber: FrameGrabber
-    let deviceName: String
     let run: Int
 
-    func menuIsOpen() async -> Bool { await model.menuVisible }
+    func menuIsOpen() async -> Bool { await model.autoSeesMenu }
     func timeSinceOwnStream() async -> Duration? { await grabber.idleTime }
-    func cameraIsRunning() async -> Bool { CameraActivity.isRunning(deviceNamed: deviceName) }
+    func cameraIsRunning() async -> Bool { await model.isCameraRunningForAuto() }
     func open() async throws { try await grabber.start() }
     func close() async { await grabber.stop() }
     func currentValues() async -> [ControlID: Int] { await model.working.values }

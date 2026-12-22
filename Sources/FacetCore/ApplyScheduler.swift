@@ -26,6 +26,10 @@ public actor ApplyScheduler {
     private func run(_ make: @escaping @Sendable () async -> Preset, after wait: Duration, as mine: Int) async -> ApplyOutcome? {
         if wait > .zero { try? await Task.sleep(for: wait) }
         guard isLatest(mine) else { return nil }
+        return await enqueueApply(make).value
+    }
+
+    private func enqueueApply(_ make: @escaping @Sendable () async -> Preset) -> Task<ApplyOutcome, Never> {
         let previous = tail
         let apply = self.apply
         let task = Task {
@@ -33,7 +37,7 @@ public actor ApplyScheduler {
             return await apply(await make())
         }
         tail = Task { _ = await task.value }
-        return await task.value
+        return task
     }
 
     public func request(_ preset: Preset) async -> ApplyOutcome? {
@@ -57,14 +61,16 @@ public actor ApplyScheduler {
     public func change(_ make: @escaping @Sendable () async -> Preset, confirmAfter: Duration, report: @Sendable (ApplyOutcome) async -> Void, followUp: @escaping @Sendable () async -> Void) async {
         let booting = bootingUntil.map { ContinuousClock.now < $0 } ?? false
         let mine = nextGeneration()
-        guard let first = await run(make, after: .zero, as: mine) else { return }
-        await report(first)
-        guard first != .disconnected else { return }
-        _ = try? await exclusive {
-            guard await self.isLatest(mine) else { return }
+        // Queued together: nothing, not even the wait before quitting, comes in between.
+        let applying = enqueueApply(make)
+        let following = enqueue {
+            guard await applying.value != .disconnected, await self.isLatest(mine) else { return }
             await followUp()
         }
-        guard booting, isLatest(mine), let second = await request(make, settle: confirmAfter) else { return }
+        let first = await applying.value
+        await report(first)
+        _ = try? await following.value
+        guard first != .disconnected, booting, isLatest(mine), let second = await request(make, settle: confirmAfter) else { return }
         await report(second)
     }
 
@@ -77,12 +83,16 @@ public actor ApplyScheduler {
 
     /// Runs `work` after every apply or exclusive work queued before it.
     public func exclusive<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) async throws -> T {
+        try await enqueue(work).value
+    }
+
+    private func enqueue<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) -> Task<T, Error> {
         let previous = tail
         let task = Task {
             await previous?.value
             return try await work()
         }
         tail = Task { _ = try? await task.value }
-        return try await task.value
+        return task
     }
 }

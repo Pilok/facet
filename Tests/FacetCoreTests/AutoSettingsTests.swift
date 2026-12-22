@@ -81,3 +81,11 @@ private func library() -> PresetLibrary {
     #expect(Look.median(of: looks) == Look(luma: 121, warmth: 0.121))
     #expect(Look.median(of: []) == nil)
 }
+
+/// A damaged auto target must not cost the user the presets.
+@Test func aDamagedAutoTargetIsDroppedAlone() throws {
+    let json = #"{"lastUsed":"Day","presets":[{"name":"Day","values":{"exposure":10}}],"version":1,"auto":{"target":{"luma":1}}}"#
+    let library = try JSONDecoder().decode(PresetLibrary.self, from: Data(json.utf8))
+    #expect(library.presets.map(\.name) == ["Day"])
+    #expect(library.auto == nil)
+}

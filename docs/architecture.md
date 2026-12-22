@@ -56,6 +56,10 @@ Settings that the camera resets at power-up (power line filter, white balance au
 
 `PreviewModel` holds the camera while the menu window is on screen (`WindowVisibility`) and the C1 is connected. One loop opens and closes it, so quick openings never overlap. `CameraLease` opens the session for its first user and closes it after the last: Refocus and the preview share it. The histogram is computed on one frame out of three, on one pixel out of eight in each direction. It also counts the pixels where detail is lost: luma at 15 or less, or any colour at 248 or more. From 1 % of the image, the matching end of the graph turns orange; it is full at 10 %.
 
+## Shadows and highlights (prototype)
+
+The C1 has no such control, so `ToneCurve` (pure, tested) changes the image on the Mac: a rising luma curve with black and white fixed, and colour scaled with the light, at most twice. `ToneFilter` applies it to whole 1080p frames (about 1 ms each). The result covers the preview and feeds the histogram. Focus, face measures and other apps keep the camera's own image, and nothing is saved. Sending it to other apps needs a virtual camera; `ToneFilter` is written to be reused there.
+
 ## Auto mode
 
 The target is a `Look` (mean luma, and log2 of red over blue, on the middle of the largest face) stored with a copy of the settings it was measured with, in the optional `auto` field of `presets.json`. The file version stays 1, so older files load.

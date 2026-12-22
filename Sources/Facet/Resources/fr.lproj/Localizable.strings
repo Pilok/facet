@@ -48,3 +48,7 @@
 "No face in the image. Face the camera, then try again." = "Aucun visage dans l'image. Place-toi face à la caméra, puis réessaie.";
 "Measuring your face…" = "Mesure de ton visage…";
 "Auto adjusts exposure, brightness and white balance to keep your target. Choose a preset to change settings." = "Auto ajuste l'exposition, la luminosité et la balance des blancs pour garder ta cible. Choisis un preset pour modifier les réglages.";
+"Shadows" = "Ombres";
+"Highlights" = "Hautes lumières";
+"Trial: only visible in this preview." = "Essai : visible seulement dans cet aperçu.";
+"Reset" = "Réinitialiser";

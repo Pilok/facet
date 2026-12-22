@@ -48,3 +48,7 @@
 "No face in the image. Face the camera, then try again." = "No face in the image. Face the camera, then try again.";
 "Measuring your face…" = "Measuring your face…";
 "Auto adjusts exposure, brightness and white balance to keep your target. Choose a preset to change settings." = "Auto adjusts exposure, brightness and white balance to keep your target. Choose a preset to change settings.";
+"Shadows" = "Shadows";
+"Highlights" = "Highlights";
+"Trial: only visible in this preview." = "Trial: only visible in this preview.";
+"Reset" = "Reset";

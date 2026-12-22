@@ -14,7 +14,7 @@ struct PreviewSection: View {
             ZStack {
                 Color.black
                 if connected && preview.state == .live {
-                    PreviewLayerView(grabber: preview.grabber)
+                    PreviewLayerView(grabber: preview.grabber, toned: !preview.tone.isNeutral)
                 } else {
                     placeholder
                 }
@@ -24,6 +24,7 @@ struct PreviewSection: View {
             .clipShape(RoundedRectangle(cornerRadius: 6))
             if connected {
                 HistogramView(histogram: preview.histogram)
+                ToneSliders(preview: preview).disabled(preview.state != .live)
             }
         }
     }
@@ -48,6 +49,38 @@ struct PreviewSection: View {
         }
         .foregroundStyle(.white.opacity(0.85))
         .padding(12)
+    }
+}
+
+/// Prototype of settings the camera does not have: they change the preview, not what other apps receive.
+private struct ToneSliders: View {
+    @ObservedObject var preview: PreviewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            row("Shadows", value: preview.tone.shadows) { Tone(shadows: $0, highlights: preview.tone.highlights) }
+            row("Highlights", value: preview.tone.highlights) { Tone(shadows: preview.tone.shadows, highlights: $0) }
+            HStack {
+                Text("Trial: only visible in this preview.").font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Button("Reset") { preview.tone = Tone() }.controlSize(.small).disabled(preview.tone.isNeutral)
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    private func row(_ title: LocalizedStringKey, value: Int, tone: @escaping (Int) -> Tone) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(title)
+                Spacer()
+                Text(value == 0 ? "0" : String(format: "%+d", value)).monospacedDigit().foregroundStyle(.secondary)
+            }
+            Slider(value: Binding(get: { Double(value) }, set: { preview.tone = tone(Int($0.rounded())) }),
+                   in: Double(Tone.range.lowerBound)...Double(Tone.range.upperBound))
+                .controlSize(.small)
+                .accessibilityLabel(Text(title))
+        }
     }
 }
 
@@ -119,37 +152,55 @@ struct HistogramView: View {
     }
 }
 
-/// Mirrored, like the self-view of video call apps.
+/// Mirrored, like the self-view of video call apps. The toned frames cover the camera's own.
 private struct PreviewLayerView: NSViewRepresentable {
     let grabber: FrameGrabber
+    let toned: Bool
 
-    func makeNSView(context: Context) -> NSView {
-        let layer = grabber.makePreviewLayer()
-        layer.videoGravity = .resizeAspectFill
-        return MirroredLayerView(layer: layer)
+    func makeNSView(context: Context) -> MirroredLayerView {
+        let camera = grabber.makePreviewLayer(), tone = grabber.makeToneLayer()
+        camera.videoGravity = .resizeAspectFill
+        tone.videoGravity = .resizeAspectFill
+        return MirroredLayerView(camera: camera, tone: tone)
     }
 
-    func updateNSView(_ view: NSView, context: Context) {}
+    func updateNSView(_ view: MirroredLayerView, context: Context) { view.showsTone = toned }
 
-    private final class MirroredLayerView: NSView {
-        private let content: CALayer
+    final class MirroredLayerView: NSView {
+        private let camera: CALayer, tone: CALayer
 
-        init(layer content: CALayer) {
-            self.content = content
+        var showsTone = false {
+            didSet { withoutAnimation { tone.isHidden = !showsTone } }
+        }
+
+        init(camera: CALayer, tone: CALayer) {
+            self.camera = camera
+            self.tone = tone
             super.init(frame: .zero)
             wantsLayer = true
-            content.setAffineTransform(CGAffineTransform(scaleX: -1, y: 1))
-            layer?.addSublayer(content)
+            tone.isHidden = true
+            for content in [camera, tone] {
+                content.setAffineTransform(CGAffineTransform(scaleX: -1, y: 1))
+                layer?.addSublayer(content)
+            }
         }
 
         required init?(coder: NSCoder) { fatalError("not used") }
 
         override func layout() {
             super.layout()
+            withoutAnimation {
+                for content in [camera, tone] {
+                    content.bounds = bounds
+                    content.position = CGPoint(x: bounds.midX, y: bounds.midY)
+                }
+            }
+        }
+
+        private func withoutAnimation(_ change: () -> Void) {
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            content.bounds = bounds
-            content.position = CGPoint(x: bounds.midX, y: bounds.midY)
+            change()
             CATransaction.commit()
         }
     }

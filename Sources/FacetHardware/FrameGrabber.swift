@@ -23,6 +23,9 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
     /// The next frame is kept whole when somebody asks for it.
     private var wantsWholeFrame = false
     private var wholeFrame: WholeFrame?
+    private let toneFilter = ToneFilter()
+    private var toneCurve: ToneCurve?
+    private var toneOutput: AVSampleBufferVideoRenderer?
     private var lease: CameraLease!
 
     public init(deviceName: String) {
@@ -38,6 +41,23 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
     /// Create it once the camera is running: attaching a layer waits for a session that is starting.
     @MainActor public func makePreviewLayer() -> AVCaptureVideoPreviewLayer {
         AVCaptureVideoPreviewLayer(session: session)
+    }
+
+    /// Shows the frames changed by `setTone`, and nothing while the tone is neutral.
+    @MainActor public func makeToneLayer() -> AVSampleBufferDisplayLayer {
+        let layer = AVSampleBufferDisplayLayer()
+        let renderer = layer.sampleBufferRenderer
+        lock.withLock { toneOutput = renderer }
+        return layer
+    }
+
+    /// Changes the tone layer and the histogram only: focus and face measures keep the camera's own image.
+    public func setTone(_ tone: Tone) {
+        let output = lock.withLock {
+            toneCurve = tone.isNeutral ? nil : ToneCurve(tone)
+            return tone.isNeutral ? toneOutput : nil
+        }
+        output?.flush(removingDisplayedImage: true)
     }
 
     /// Asks for camera access the first time.
@@ -148,13 +168,26 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
         }
         let image = GrayImage(width: w, height: h, pixels: pixels)
         let count = lock.withLock { latest = image; sequence += 1; return sequence }
-        if count % Self.histogramInterval == 0, let histogram = Self.histogram(of: buffer) {
+        let toned = showToned(buffer)
+        if count % Self.histogramInterval == 0, let histogram = Self.histogram(of: toned ?? buffer) {
             lock.withLock { latestHistogram = histogram }
         }
     }
 
-    /// Reads one chroma sample out of four in each direction (one pixel in eight each way). The buffer is locked by the caller.
+    private func showToned(_ buffer: CVPixelBuffer) -> CVPixelBuffer? {
+        let (curve, output) = lock.withLock { (toneCurve, toneOutput) }
+        guard let curve, let toned = toneFilter.apply(curve, to: buffer) else { return nil }
+        if let output, let sample = CMSampleBuffer.immediate(toned) {
+            if output.status == .failed { output.flush() }
+            output.enqueue(sample)
+        }
+        return toned
+    }
+
+    /// Reads one chroma sample out of four in each direction (one pixel in eight each way).
     private static func histogram(of buffer: CVPixelBuffer) -> ImageHistogram? {
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
         guard CVPixelBufferGetPlaneCount(buffer) == 2,
               let lumaBase = CVPixelBufferGetBaseAddressOfPlane(buffer, 0),
               let chromaBase = CVPixelBufferGetBaseAddressOfPlane(buffer, 1) else { return nil }

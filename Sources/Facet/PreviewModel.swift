@@ -16,6 +16,8 @@ final class PreviewModel: ObservableObject {
 
     @Published private(set) var state: State = .off
     @Published private(set) var histogram: ImageHistogram?
+    /// Prototype: seen in the preview only, forgotten when Facet quits.
+    @Published var tone = Tone() { didSet { updateTone() } }
 
     let grabber: FrameGrabber
     private var wanted = false
@@ -26,8 +28,12 @@ final class PreviewModel: ObservableObject {
     func setWanted(_ wanted: Bool) {
         guard wanted != self.wanted else { return }
         self.wanted = wanted
+        updateTone()
         if worker == nil { worker = Task { await run(); worker = nil } }
     }
+
+    /// Nobody sees the frames while the menu is closed.
+    private func updateTone() { grabber.setTone(wanted ? tone : Tone()) }
 
     /// One loop owns the camera: opening and closing never overlap, whatever the menu does.
     private func run() async {

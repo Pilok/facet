@@ -6,6 +6,7 @@
 - Presets: select, live sliders, save, new, rename, delete; JSON store with atomic writes and recovery of unreadable files.
 - Auto mode: keeps the face at a chosen brightness and warmth while the light changes.
 - Live preview and RGB histogram while the menu is open, with the share of the image that is too dark or burnt.
+- Prototype: shadows and highlights sliders, in the preview only.
 - Autofocus runs again after a preset change.
 - Autofocus switch, on by default and stored in each preset. Automatic white balance switched off before manual values are written; power line filter set to 50 Hz.
 - One-shot Refocus on the detected face or the image centre, restoring the previous focus on failure.

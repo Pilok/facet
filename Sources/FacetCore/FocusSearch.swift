@@ -53,6 +53,24 @@ public enum FocusSearch {
 /// measures, then leaves the lens on the best position. On any failure the focus
 /// value read at the start is written back before the error is rethrown.
 public enum FocusController {
+    /// Makes the camera's own autofocus run again. Switching it off and on is not enough
+    /// (measured on the C1: nothing moves while the image is roughly sharp), so the lens is
+    /// first sent to the end of its range. Autofocus is switched back on even on failure.
+    public static func restartAutofocus(device: UVCDevice, profile: DeviceProfile, settle: Duration) async throws {
+        guard let spec = profile.spec(.focus), let mode = spec.autoMode, let modeSpec = profile.spec(mode) else {
+            throw UVCError.unsupported
+        }
+        do {
+            try device.write(modeSpec, value: 0)
+            try device.write(spec, value: spec.range.lowerBound)
+            if settle > .zero { try await Task.sleep(for: settle) }
+        } catch {
+            try? device.write(modeSpec, value: 1)
+            throw error
+        }
+        try device.write(modeSpec, value: 1)
+    }
+
     public static func refocus(
         device: UVCDevice,
         profile: DeviceProfile,

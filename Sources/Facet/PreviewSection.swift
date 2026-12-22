@@ -1,0 +1,156 @@
+import AppKit
+import AVFoundation
+import FacetCore
+import FacetHardware
+import SwiftUI
+
+/// Live image and histogram, or the reason there is none.
+struct PreviewSection: View {
+    @ObservedObject var preview: PreviewModel
+    let connected: Bool
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ZStack {
+                Color.black
+                if connected && preview.state == .live {
+                    PreviewLayerView(grabber: preview.grabber)
+                } else {
+                    placeholder
+                }
+            }
+            .aspectRatio(16 / 9, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+            if connected {
+                HistogramView(histogram: preview.histogram).frame(height: 54)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var placeholder: some View {
+        if !connected {
+            message("Connect the Opal C1 to see the preview.", icon: "video.slash")
+        } else {
+            switch preview.state {
+            case .denied: message("Camera access denied. Allow Facet in System Settings › Privacy & Security › Camera.", icon: "lock")
+            case .busy: message("No image from the camera. Close and reopen this menu to try again.", icon: "exclamationmark.triangle")
+            case .off, .starting, .live: ProgressView().controlSize(.small).colorScheme(.dark)
+            }
+        }
+    }
+
+    private func message(_ text: LocalizedStringKey, icon: String) -> some View {
+        VStack(spacing: 8) {
+            Image(systemName: icon).font(.title2)
+            Text(text).font(.caption).multilineTextAlignment(.center)
+        }
+        .foregroundStyle(.white.opacity(0.85))
+        .padding(12)
+    }
+}
+
+/// Dark on the left, bright on the right. Red, green and blue areas under a luma line.
+struct HistogramView: View {
+    let histogram: ImageHistogram?
+
+    var body: some View {
+        Canvas { context, size in
+            guard let histogram, histogram.displayPeak > 0 else { return }
+            let peak = Double(histogram.displayPeak)
+            for (bins, color) in [(histogram.red, Color.red), (histogram.green, .green), (histogram.blue, .blue)] {
+                var area = Self.line(bins, peak: peak, in: size)
+                area.addLine(to: CGPoint(x: size.width, y: size.height))
+                area.addLine(to: CGPoint(x: 0, y: size.height))
+                area.closeSubpath()
+                context.fill(area, with: .color(color.opacity(0.35)))
+            }
+            context.stroke(Self.line(histogram.luma, peak: peak, in: size), with: .color(.primary), lineWidth: 1)
+        }
+        .background(Color.primary.opacity(0.06))
+        .clipShape(RoundedRectangle(cornerRadius: 4))
+        .accessibilityLabel(Text("Histogram"))
+    }
+
+    private static func line(_ bins: [Int], peak: Double, in size: CGSize) -> Path {
+        Path { path in
+            path.addLines(bins.enumerated().map { index, count in
+                CGPoint(x: size.width * Double(index) / Double(bins.count - 1),
+                        y: size.height * (1 - min(1, Double(count) / peak)))
+            })
+        }
+    }
+}
+
+/// Mirrored, like the self-view of video call apps.
+private struct PreviewLayerView: NSViewRepresentable {
+    let grabber: FrameGrabber
+
+    func makeNSView(context: Context) -> NSView {
+        let layer = grabber.makePreviewLayer()
+        layer.videoGravity = .resizeAspectFill
+        return MirroredLayerView(layer: layer)
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    private final class MirroredLayerView: NSView {
+        private let content: CALayer
+
+        init(layer content: CALayer) {
+            self.content = content
+            super.init(frame: .zero)
+            wantsLayer = true
+            content.setAffineTransform(CGAffineTransform(scaleX: -1, y: 1))
+            layer?.addSublayer(content)
+        }
+
+        required init?(coder: NSCoder) { fatalError("not used") }
+
+        override func layout() {
+            super.layout()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            content.bounds = bounds
+            content.position = CGPoint(x: bounds.midX, y: bounds.midY)
+            CATransaction.commit()
+        }
+    }
+}
+
+/// Reports whether the window holding this view is on screen. `onAppear` and `onDisappear`
+/// follow the life of the view, which a menu bar window may keep between two openings.
+struct WindowVisibility: NSViewRepresentable {
+    let onChange: @MainActor (Bool) -> Void
+
+    func makeNSView(context: Context) -> NSView { Probe(onChange: onChange) }
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    private final class Probe: NSView {
+        private let onChange: @MainActor (Bool) -> Void
+        private var observer: NSObjectProtocol?
+
+        init(onChange: @escaping @MainActor (Bool) -> Void) {
+            self.onChange = onChange
+            super.init(frame: .zero)
+        }
+
+        required init?(coder: NSCoder) { fatalError("not used") }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            if let observer { NotificationCenter.default.removeObserver(observer) }
+            observer = nil
+            if let window {
+                observer = NotificationCenter.default.addObserver(
+                    forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
+                ) { [weak self] _ in MainActor.assumeIsolated { self?.report() } }
+            }
+            report()
+        }
+
+        private func report() {
+            onChange(window?.occlusionState.contains(.visible) ?? false)
+        }
+    }
+}

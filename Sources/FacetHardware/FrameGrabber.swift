@@ -6,10 +6,12 @@ public enum RefocusError: Error, Equatable {
     case cameraBusy, permissionDenied, disconnected
 }
 
-/// Reads luma frames from the camera for a short while. Holds the camera only between
-/// `start()` and `stop()`.
+/// The camera's video, shared by the preview, the histogram and Refocus. Holds the camera
+/// only between the first `start()` and the last `stop()`; calls must be paired.
 public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferDelegate, @unchecked Sendable {
     private static let downsample = 4
+    /// One frame out of three feeds the histogram, about 10 per second.
+    private static let histogramInterval = 3
 
     private let deviceName: String
     private let session = AVCaptureSession()
@@ -17,9 +19,20 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
     private let lock = NSLock()
     private var sequence = 0
     private var latest: GrayImage?
+    private var latestHistogram: ImageHistogram?
+    private var lease: CameraLease!
 
     public init(deviceName: String) {
         self.deviceName = deviceName
+        super.init()
+        lease = CameraLease(open: { [unowned self] in try open() }, close: { [unowned self] in close() })
+    }
+
+    public var histogram: ImageHistogram? { lock.withLock { latestHistogram } }
+
+    /// Create it once the camera is running: attaching a layer waits for a session that is starting.
+    @MainActor public func makePreviewLayer() -> AVCaptureVideoPreviewLayer {
+        AVCaptureVideoPreviewLayer(session: session)
     }
 
     public func start() async throws {
@@ -30,6 +43,19 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
         default:
             throw RefocusError.permissionDenied
         }
+        try await lease.acquire()
+        // The first frame proves the camera is actually delivering.
+        do { _ = try await nextFrame(timeout: .seconds(3)) } catch {
+            await stop()
+            throw RefocusError.cameraBusy
+        }
+    }
+
+    public func stop() async {
+        await lease.release()
+    }
+
+    private func open() throws {
         let devices = AVCaptureDevice.DiscoverySession(deviceTypes: [.external], mediaType: .video, position: .unspecified).devices
         guard let device = devices.first(where: { $0.localizedName == deviceName }) else { throw RefocusError.disconnected }
         guard let input = try? AVCaptureDeviceInput(device: device) else { throw RefocusError.cameraBusy }
@@ -42,16 +68,21 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
         output.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange]
         output.alwaysDiscardsLateVideoFrames = true
         output.setSampleBufferDelegate(self, queue: queue)
-        guard session.canAddOutput(output) else { session.commitConfiguration(); throw RefocusError.cameraBusy }
-        session.addOutput(output)
-        session.commitConfiguration()
-
-        session.startRunning()
-        // The first frame proves the camera is actually delivering.
-        do { _ = try await nextFrame(timeout: .seconds(3)) } catch {
-            stop()
+        guard session.canAddOutput(output) else {
+            session.removeInput(input)
+            session.commitConfiguration()
             throw RefocusError.cameraBusy
         }
+        session.addOutput(output)
+        session.commitConfiguration()
+        session.startRunning()
+    }
+
+    private func close() {
+        if session.isRunning { session.stopRunning() }
+        for input in session.inputs { session.removeInput(input) }
+        for output in session.outputs { session.removeOutput(output) }
+        lock.withLock { latest = nil; latestHistogram = nil }
     }
 
     /// A frame captured after this call.
@@ -70,12 +101,6 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
         throw RefocusError.disconnected
     }
 
-    public func stop() {
-        if session.isRunning { session.stopRunning() }
-        for input in session.inputs { session.removeInput(input) }
-        for output in session.outputs { session.removeOutput(output) }
-    }
-
     public func captureOutput(_ output: AVCaptureOutput, didOutput sampleBuffer: CMSampleBuffer, from connection: AVCaptureConnection) {
         guard let buffer = CMSampleBufferGetImageBuffer(sampleBuffer) else { return }
         CVPixelBufferLockBaseAddress(buffer, .readOnly)
@@ -92,6 +117,26 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
             for x in 0..<w { pixels[y * w + x] = row[x * step] }
         }
         let image = GrayImage(width: w, height: h, pixels: pixels)
-        lock.withLock { latest = image; sequence += 1 }
+        let count = lock.withLock { latest = image; sequence += 1; return sequence }
+        if count % Self.histogramInterval == 0, let histogram = Self.histogram(of: buffer) {
+            lock.withLock { latestHistogram = histogram }
+        }
+    }
+
+    /// Reads one chroma sample out of four in each direction (one pixel in eight). The buffer is locked by the caller.
+    private static func histogram(of buffer: CVPixelBuffer) -> ImageHistogram? {
+        guard CVPixelBufferGetPlaneCount(buffer) == 2,
+              let lumaBase = CVPixelBufferGetBaseAddressOfPlane(buffer, 0),
+              let chromaBase = CVPixelBufferGetBaseAddressOfPlane(buffer, 1) else { return nil }
+        let luma = lumaBase.assumingMemoryBound(to: UInt8.self), lumaRow = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
+        let chroma = chromaBase.assumingMemoryBound(to: UInt8.self), chromaRow = CVPixelBufferGetBytesPerRowOfPlane(buffer, 1)
+        var histogram = ImageHistogram()
+        for y in stride(from: 0, to: CVPixelBufferGetHeightOfPlane(buffer, 1), by: 4) {
+            for x in stride(from: 0, to: CVPixelBufferGetWidthOfPlane(buffer, 1), by: 4) {
+                let c = chroma + y * chromaRow + x * 2
+                histogram.add(y: luma[2 * y * lumaRow + 2 * x], cb: c[0], cr: c[1])
+            }
+        }
+        return histogram
     }
 }

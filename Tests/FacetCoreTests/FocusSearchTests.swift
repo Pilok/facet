@@ -132,3 +132,21 @@ private actor PositionLog {
     #expect(written.allSatisfy { (110...255).contains($0) })
     #expect(written.contains(255))
 }
+
+// Restarting the camera's own autofocus. Measured on the C1: switching it off and on does
+// nothing while the image is roughly sharp; from a blurred image it converges in 0.3 s.
+
+@Test func restartAutofocusBlursThenHandsBack() async throws {
+    let device = FakeDevice(initial: [.focus: 146, .focusAuto: 1], lockedWhileAuto: [.focus: .focusAuto])
+    try await FocusController.restartAutofocus(device: device, profile: .opalC1, settle: .zero)
+    #expect(device.writes.map(\.spec.id) == [.focusAuto, .focus, .focusAuto])
+    #expect(device.writes.map(\.value) == [0, 110, 1])
+}
+
+@Test func restartAutofocusNeverLeavesItOff() async {
+    let device = FakeDevice(failWritesFor: [.focus], initial: [.focusAuto: 1])
+    await #expect(throws: (any Error).self) {
+        try await FocusController.restartAutofocus(device: device, profile: .opalC1, settle: .zero)
+    }
+    #expect(device.value(.focusAuto) == 1)
+}

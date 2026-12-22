@@ -20,7 +20,13 @@ public final class Refocuser: Sendable {
 
     public func run() async throws -> Int {
         try await grabber.start()
-        defer { grabber.stop() }
+        let result: Result<Int, any Error>
+        do { result = .success(try await sweep()) } catch { result = .failure(error) }
+        await grabber.stop()
+        return try result.get()
+    }
+
+    private func sweep() async throws -> Int {
         let region = Self.region(in: try await grabber.nextFrame())
         do {
             return try await FocusController.refocus(device: device, profile: profile, settle: settle) { [grabber] in

@@ -10,6 +10,7 @@ struct MenuView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             statusLine
+            PreviewSection(preview: model.preview, connected: model.connected)
             Divider()
             presetList
             Divider()
@@ -23,6 +24,7 @@ struct MenuView: View {
         }
         .padding(14)
         .frame(width: 320)
+        .background(WindowVisibility { model.menuVisibilityChanged($0) })
     }
 
     // MARK: Sections

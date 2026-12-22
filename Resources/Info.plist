@@ -30,7 +30,7 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Facet looks at a few frames to find the sharpest focus. Nothing is recorded or sent anywhere.</string>
+	<string>Facet shows a live preview while its menu is open and measures sharpness to focus. Nothing is recorded or sent anywhere.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Benoit Rondeux. MIT License.</string>
 </dict>

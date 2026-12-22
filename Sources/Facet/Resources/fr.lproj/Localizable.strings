@@ -36,3 +36,6 @@
 "Not enough detail to focus. Add light or face the camera, then try again." = "Pas assez de détails pour faire le point. Ajoute de la lumière ou place-toi face à la caméra, puis réessaie.";
 "Dismiss" = "Fermer";
 "Autofocus" = "Autofocus";
+"Connect the Opal C1 to see the preview." = "Branche l'Opal C1 pour voir l'aperçu.";
+"No image from the camera. Close and reopen this menu to try again." = "Aucune image de la caméra. Ferme puis rouvre ce menu pour réessayer.";
+"Histogram" = "Histogramme";

@@ -16,7 +16,12 @@ final class AppModel: ObservableObject {
     /// same position as 120 ms, in 2.5 s instead of 4 s.
     nonisolated static let refocusSettle: Duration = .milliseconds(60)
 
+    /// Time for the lens to reach the blurred position that makes the autofocus run again.
+    nonisolated static let autofocusRestartSettle: Duration = .milliseconds(300)
+
     let profile = DeviceProfile.opalC1
+    let preview = PreviewModel(grabber: FrameGrabber(deviceName: DeviceProfile.opalC1.name))
+    private var menuVisible = false
     /// Controls without a slider of their own. Autofocus is the switch of the focus row.
     static let hiddenControls: Set<ControlID> = [.powerLine, .whiteBalanceAuto, .focusAuto]
 
@@ -90,16 +95,45 @@ final class AppModel: ObservableObject {
                 }
             case .presetChange:
                 // nil: superseded by a newer request
-                if let outcome = await scheduler.request(make, settle: .zero) { status.applied(outcome) }
+                guard let outcome = await scheduler.request(make, settle: .zero) else { return }
+                status.applied(outcome)
+                if outcome == .ok { await restartAutofocus() }
             }
+        }
+    }
+
+    /// After a preset change the C1 keeps its lens where it was until something moves in front
+    /// of it. This makes it focus again at once, with a short blur.
+    private func restartAutofocus() async {
+        let profile = self.profile, slot = self.slot
+        do {
+            try await scheduler.exclusive {
+                // Read when the work runs: a newer choice may have turned autofocus off.
+                guard await MainActor.run(body: { self.autofocus && self.connected }) else { return }
+                try await FocusController.restartAutofocus(device: try slot.device(), profile: profile,
+                                                           settle: AppModel.autofocusRestartSettle)
+            }
+        } catch UVCError.disconnected {
+            slot.reset()
+            status.applied(.disconnected)
+        } catch {
+            status.applied(.mismatched([.focusAuto]))
         }
     }
 
     private func deviceChanged(_ isConnected: Bool) {
         status.connectionChanged(isConnected)
         slot.reset()
+        updatePreview()
         if isConnected { applyWorking(.arrival) }
     }
+
+    func menuVisibilityChanged(_ visible: Bool) {
+        menuVisible = visible
+        updatePreview()
+    }
+
+    private func updatePreview() { preview.setWanted(menuVisible && connected) }
 
     // MARK: Intents
 
@@ -177,13 +211,13 @@ final class AppModel: ObservableObject {
     func refocus() {
         guard !composerIsRunning, !autofocus, status.refocusStarted() else { return }
         status.dismissNotice()
-        let profile = self.profile, slot = self.slot
+        let profile = self.profile, slot = self.slot, grabber = preview.grabber
         Task {
             defer { status.refocusEnded() }
             do {
                 let value = try await scheduler.exclusive { () async throws -> Int in
                     let refocuser = Refocuser(device: try slot.device(), profile: profile,
-                                              grabber: FrameGrabber(deviceName: profile.name), settle: AppModel.refocusSettle)
+                                              grabber: grabber, settle: AppModel.refocusSettle)
                     let value = try await refocuser.run()
                     // Recorded before the queue moves on, so a pending arrival applies this focus.
                     await MainActor.run { self.recordFocus(value) }

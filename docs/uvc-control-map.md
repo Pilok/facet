@@ -40,3 +40,7 @@ The vendor app was running and the camera was polled once every 300 ms for all C
 ## Why the extension unit is off-limits
 
 Unit 4 is a vendor Extension Unit with 64 controls whose meaning is not documented. Writing to it could change the camera's firmware state in ways that are hard to undo. Facet never sends a request to it, and the IOKit layer refuses any request addressed to unit 4.
+
+## Never send GET_DEF
+
+On the Opal C1, `GET_DEF` (0x87) on a Processing Unit control has a side effect: the camera writes the default value into the control. Measured request by request on Brightness, Saturation, 0x01 (exposure), Power Line Frequency and White Balance Temperature Auto. `GET_CUR`, `GET_MIN`, `GET_MAX` and `GET_RES` have no such effect, and the focus controls are not affected. Facet only sends `GET_CUR` and `SET_CUR`.

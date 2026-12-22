@@ -2,13 +2,18 @@ import Testing
 @testable import FacetCore
 
 private let profile = DeviceProfile.opalC1
-private var seedPreset: Preset { PresetLibrary.seeded(profile: profile, name: "Desk").presets[0] }
+/// The seed with autofocus off, so that every control of the profile is written.
+private var seedPreset: Preset {
+    var preset = PresetLibrary.seeded(profile: profile, name: "Desk").presets[0]
+    preset.values[.focusAuto] = 0
+    return preset
+}
 
 @Test func appliesAllControlsAndVerifies() {
     let device = FakeDevice()
     #expect(ApplyEngine.apply(seedPreset, profile: profile, to: device) == .ok)
     for spec in profile.controls {
-        #expect(device.value(spec.id) == spec.seed, "\(spec.id)")
+        #expect(device.value(spec.id) == (spec.id == .focusAuto ? 0 : spec.seed), "\(spec.id)")
     }
 }
 
@@ -56,7 +61,7 @@ private var seedPreset: Preset { PresetLibrary.seeded(profile: profile, name: "D
 
 @Test func leavesControlsAbsentFromPresetUntouched() {
     let device = FakeDevice()
-    #expect(ApplyEngine.apply(Preset(name: "Focus only", values: [.focus: 80]), profile: profile, to: device) == .ok)
+    #expect(ApplyEngine.apply(Preset(name: "Focus only", values: [.focus: 120, .focusAuto: 0]), profile: profile, to: device) == .ok)
     #expect(Set(device.writes.map(\.spec.id)) == [.focus, .focusAuto, .whiteBalanceAuto, .powerLine])
 }
 
@@ -95,4 +100,12 @@ private var seedPreset: Preset { PresetLibrary.seeded(profile: profile, name: "D
     #expect(ApplyEngine.apply(preset, profile: profile, to: device) == .ok)
     #expect(device.writeCount(.focus) == 0)
     #expect(device.value(.focusAuto) == 1)
+}
+
+@Test func seededPresetLeavesFocusToTheCamera() {
+    let preset = PresetLibrary.seeded(profile: .opalC1, name: "Desk").presets[0]
+    let device = FakeDevice(initial: [.focusAuto: 0, .focus: 146], lockedWhileAuto: [.focus: .focusAuto])
+    #expect(ApplyEngine.apply(preset, profile: .opalC1, to: device) == .ok)
+    #expect(device.value(.focusAuto) == 1)
+    #expect(device.writeCount(.focus) == 0)
 }

@@ -132,17 +132,31 @@ private struct ControlRow: View {
             HStack {
                 Text(title)
                 Spacer()
-                Text(valueText).monospacedDigit().foregroundStyle(.secondary)
+                if spec.id == .focus {
+                    Toggle("Autofocus", isOn: Binding(get: { model.autofocus }, set: { model.setAutofocus($0) }))
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                }
+                if !cameraDecides {
+                    Text(valueText).monospacedDigit().foregroundStyle(.secondary)
+                }
+            }
+            if !cameraDecides {
+                // No `step`: it draws one tick per value, a solid bar on wide ranges.
+                // The binding rounds to whole values.
+                Slider(value: binding, in: displayRange)
+                    .controlSize(.small)
                 if spec.id == .focus {
                     Button("Refocus") { model.refocus() }
                         .controlSize(.small)
                         .disabled(model.status.isRefocusing)
                 }
             }
-            Slider(value: binding, in: displayRange, step: 1)
-                .controlSize(.small)
         }
     }
+
+    /// Autofocus on: a fixed position would be refused by the camera.
+    private var cameraDecides: Bool { spec.id == .focus && model.autofocus }
 
     private var raw: Int { model.value(spec.id) }
 

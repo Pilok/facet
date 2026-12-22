@@ -4,7 +4,7 @@
 
 - Menu bar app for the Opal C1: applies the last-used preset on plug-in, launch and wake, with read-back verification and one retry.
 - Presets: select, live sliders, save, new, rename, delete; JSON store with atomic writes and recovery of unreadable files.
-- Camera auto modes (white balance, focus) switched off before manual values are written; power line filter set to 50 Hz.
+- Autofocus switch, on by default and stored in each preset. Automatic white balance switched off before manual values are written; power line filter set to 50 Hz.
 - One-shot Refocus on the detected face or the image centre, restoring the previous focus on failure.
 - One serial queue for every camera write: a newer preset always wins over a pending plug-in apply, and sliders never interleave with a refocus.
 - Refocus refuses a dark or featureless scene instead of guessing.

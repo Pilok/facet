@@ -17,7 +17,7 @@ final class AppModel: ObservableObject {
     nonisolated static let refocusSettle: Duration = .milliseconds(60)
 
     let profile = DeviceProfile.opalC1
-    /// Controls written on every apply but never shown.
+    /// Controls without a slider of their own. Autofocus is the switch of the focus row.
     static let hiddenControls: Set<ControlID> = [.powerLine, .whiteBalanceAuto, .focusAuto]
 
     var connected: Bool { status.connected }
@@ -138,6 +138,17 @@ final class AppModel: ObservableObject {
         }
     }
 
+    var autofocus: Bool { value(.focusAuto) != 0 }
+
+    /// Part of the preset. Turning it off puts the lens back on the preset's fixed focus,
+    /// so the whole preset is applied rather than the switch alone.
+    func setAutofocus(_ on: Bool) {
+        guard !status.isRefocusing else { return }
+        working.values[.focusAuto] = on ? 1 : 0
+        isDirty = working != library.preset(named: working.name)
+        applyWorking(.presetChange)
+    }
+
     func saveToCurrent() {
         if mutate({ try $0.update(working) }) { isDirty = false }
     }
@@ -164,7 +175,7 @@ final class AppModel: ObservableObject {
     }
 
     func refocus() {
-        guard !composerIsRunning, status.refocusStarted() else { return }
+        guard !composerIsRunning, !autofocus, status.refocusStarted() else { return }
         status.dismissNotice()
         let profile = self.profile, slot = self.slot
         Task {

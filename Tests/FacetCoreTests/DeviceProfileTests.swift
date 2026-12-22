@@ -21,7 +21,7 @@ import Testing
         (.sharpness, .processingUnit, 3, 0x08, 2, 0...4, 0),
         (.whiteBalanceAuto, .processingUnit, 3, 0x0B, 1, 0...1, 0),
         (.powerLine, .processingUnit, 3, 0x05, 1, 0...2, 1),
-        (.focusAuto, .cameraTerminal, 1, 0x08, 1, 0...1, 0),
+        (.focusAuto, .cameraTerminal, 1, 0x08, 1, 0...1, 1),
         (.focus, .cameraTerminal, 1, 0x06, 2, 110...255, 146),
     ]
     #expect(p.controls.count == expected.count)

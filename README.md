@@ -12,13 +12,14 @@ Facet is an independent project. It is not affiliated with, endorsed by or suppo
 
 - **Applies a preset on plug-in, on launch and after the Mac wakes.** Every value is read back; if one does not stick, Facet retries once and then shows a warning icon.
 - **Presets**: pick one in the menu, move the sliders (the image changes live), save, create, rename, delete. Presets live in `~/Library/Application Support/Facet/presets.json`.
-- **Refocus**: sweeps the lens and keeps the sharpest position, measured on your face when one is found, else on the centre of the image. It needs camera access the first time.
+- **Autofocus**: the camera's own, on by default, stored in each preset. Turn it off for a fixed focus.
+- **Refocus** (fixed focus only): sweeps the lens and keeps the sharpest position, measured on your face when one is found, else on the centre of the image. It needs camera access the first time.
 - **Launch at login**, from the menu.
 
 ## Limits
 
 - Opal C1 only (other UVC cameras can be added through a device profile, see `docs/architecture.md`).
-- No image processing: highlights and shadows, background blur and continuous autofocus are planned for a later version.
+- No image processing: highlights and shadows and background blur are planned for a later version.
 - The vendor app overrides the camera settings while it runs. Quit it to use Facet.
 
 ## Build and install

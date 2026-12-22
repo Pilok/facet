@@ -43,7 +43,7 @@ Every write to the camera (preset apply, slider move, refocus) goes through `App
 2. `ApplyScheduler` waits 800 ms; a newer arrival in that window replaces the older one, so a burst applies once. Choosing a preset applies at once and cancels any arrival still waiting. An arrival applies a second time 3 s later, because the C1 can undo writes made while it boots (see `uvc-control-map.md`).
 3. `ApplyEngine` writes each control of the preset in profile order, clamped to its range: auto modes are switched off before the manual controls they lock. It reads every value back, retries the mismatched ones once, and reports `ok`, `mismatched` or `disconnected`.
 
-Settings that the camera resets at power-up and the user never sees (power line filter, white balance auto, focus auto) are written on every apply.
+Settings that the camera resets at power-up (power line filter, white balance auto, focus auto) are written on every apply. Only focus auto is visible: it is the Autofocus switch, stored in each preset and on by default. While it is on, the fixed focus is not written and Refocus is not offered.
 
 ## Refocus flow
 

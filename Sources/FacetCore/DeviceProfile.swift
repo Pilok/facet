@@ -85,7 +85,7 @@ extension DeviceProfile {
             pu(.whiteBalanceAuto, selector: 0x0B, length: 1, range: 0...1, seed: 0, alwaysApplied: true), // White Balance Temperature, Auto
             pu(.whiteBalance, selector: 0x0A, length: 2, range: 2810...6500, seed: 3600, autoMode: .whiteBalanceAuto), // White Balance Temperature
             pu(.powerLine, selector: 0x05, length: 1, range: 0...2, seed: 1, alwaysApplied: true), // Power Line Frequency (1 = 50 Hz)
-            ct(.focusAuto, selector: 0x08, length: 1, range: 0...1, seed: 0, alwaysApplied: true), // Focus, Auto
+            ct(.focusAuto, selector: 0x08, length: 1, range: 0...1, seed: 1, alwaysApplied: true), // Focus, Auto: on by default, sharper than a fixed focus
             ct(.focus, selector: 0x06, length: 2, range: 110...255, seed: 146, autoMode: .focusAuto), // Focus Absolute; the camera reports 0 as minimum but raises anything below 110 to 110
         ]
     )

@@ -20,7 +20,7 @@ The Opal C1 enumerates as a standard UVC camera (USB `03e7:f63d`, VideoControl i
 | `whiteBalanceAuto` | White Balance Temperature, Auto (PU) | 0x0B | 1 | 0...1 | 0 | none |
 | `whiteBalance` | White Balance Temperature (PU) | 0x0A | 2 | 2810...6500 K | 3600 | White balance (K) |
 | `powerLine` | Power Line Frequency (PU) | 0x05 | 1 | 0...2 | 1 (50 Hz) | Antiband |
-| `focusAuto` | Focus, Auto (CT) | 0x08 | 1 | 0...1 | 0 | none |
+| `focusAuto` | Focus, Auto (CT) | 0x08 | 1 | 0...1 | 1 | none |
 | `focus` | Focus Absolute (CT) | 0x06 | 2 | 110...255 | 146 | Focus |
 
 Also present and not used: Hue (PU 0x06, −180...180), Gain (PU 0x04, 100...1600, `SET_CUR` refused), AE Mode (CT 0x02, left untouched), Exposure Time Absolute (CT 0x04).
@@ -52,3 +52,7 @@ On the Opal C1, `GET_DEF` (0x87) on a Processing Unit control has a side effect:
 ## Right after plug-in
 
 The camera accepts writes a few milliseconds after it appears, then puts its Processing Unit controls back to factory values within the next second; focus is kept. A preset applied that early is lost. Facet waits 800 ms, applies, and applies once more 3 s later.
+
+## The camera's autofocus
+
+With Focus, Auto on, the C1 refocuses by itself: from a lens moved out of focus by hand, the image is sharp again in 0.3 to 1.2 s, and sharper than with the fixed focus 146 (Laplacian variance 316 to 455 against 294 in the same session). Facet leaves it on by default. Focus Absolute reads are not a position to rely on while it is on.

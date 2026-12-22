@@ -35,7 +35,7 @@ Also present and not used: Hue (PU 0x06, −180...180), Gain (PU 0x04, 100...160
 
 ## How the map was measured
 
-The vendor app was running and the camera was polled once every 300 ms for all Camera Terminal and Processing Unit controls while each vendor slider was moved on its own. The control whose value changed, and the values seen at known slider positions (for example −2 EV and −4 EV), give the mapping and the conversion. Ranges and defaults come from `GET_MIN`, `GET_MAX` and `GET_DEF`.
+The vendor app was running and the camera was polled once every 300 ms for all Camera Terminal and Processing Unit controls while each vendor slider was moved on its own. The control whose value changed, and the values seen at known slider positions (for example −2 EV and −4 EV), give the mapping and the conversion. Ranges come from `GET_MIN` and `GET_MAX`. Defaults were read once with `GET_DEF`, which must not be used again (see below).
 
 ## Why the extension unit is off-limits
 

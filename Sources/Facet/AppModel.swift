@@ -174,6 +174,7 @@ final class AppModel: ObservableObject {
     func selectAuto() {
         guard let auto = library.auto else { return }
         stopAuto()
+        status.dismissNotice()
         isAuto = true
         working = auto.base
         isDirty = false

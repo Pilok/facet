@@ -2,7 +2,7 @@
 
 A tiny menu bar app for the Opal C1 webcam.
 
-Facet re-applies your camera settings (exposure, white balance, saturation, focus and a few more) every time the camera is plugged in, keeps a handful of presets, and offers a one-click **Refocus**. It talks to the camera through standard UVC controls only, holds the camera only during a refocus, and uses no network.
+Facet re-applies your camera settings (exposure, white balance, saturation, focus and a few more) every time the camera is plugged in, keeps a handful of presets, and offers a one-click **Refocus**. It talks to the camera through standard UVC controls only, opens the camera only while its menu is open or, in Auto, while another app uses it, and uses no network.
 
 Facet is an independent project. It is not affiliated with, endorsed by or supported by Opal Camera Inc.
 
@@ -15,6 +15,7 @@ Facet is an independent project. It is not affiliated with, endorsed by or suppo
 - **Live preview and histogram** (red, green, blue and luma) while the menu is open. The camera is released when the menu closes. Needs camera access.
 - **Autofocus**: the camera's own, on by default, stored in each preset, and run again after each preset change (a short blur). Turn it off for a fixed focus.
 - **Refocus** (fixed focus only): sweeps the lens and keeps the sharpest position, measured on your face when one is found, else on the centre of the image.
+- **Auto**: set the image the way you like it, click **Use this look as the Auto target** while facing the camera, then choose **Auto**. Facet keeps your face as bright and as warm as the target, in small steps, by adjusting exposure, brightness and white balance. It works while the menu is open or another app uses the camera, and never turns the camera on otherwise. It needs a visible face.
 - **Launch at login**, from the menu.
 
 ## Limits

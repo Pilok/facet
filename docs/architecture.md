@@ -3,7 +3,7 @@
 ```mermaid
 flowchart LR
   subgraph Facet["Facet (SwiftUI MenuBarExtra)"]
-    AM[AppModel]
+    AM[AppModel] --- AP[AutoPilot]
   end
   subgraph Core["FacetCore (pure, unit-tested)"]
     DP[DeviceProfile] --- AE[ApplyEngine]
@@ -11,6 +11,7 @@ flowchart LR
     AS[ApplyScheduler]
     FC[FocusController] --- FS[FocusSearch]
     SH[Sharpness]
+    AL[AutoLoop] --- AK[AutoLook]
   end
   subgraph HW["FacetHardware (IOKit, AVFoundation, Vision)"]
     UVC[IOKitUVCDevice]
@@ -22,6 +23,8 @@ flowchart LR
   DM --> AM
   AM --> RF --> FC
   RF --> SH
+  AP --> AL
+  AP --> FG
   CLI[facet-cli] --> UVC
   CLI --> RF
 ```
@@ -52,6 +55,20 @@ Settings that the camera resets at power-up (power line filter, white balance au
 ## Preview and histogram
 
 `PreviewModel` holds the camera while the menu window is on screen (`WindowVisibility`) and the C1 is connected. One loop opens and closes it, so quick openings never overlap. `CameraLease` opens the session for its first user and closes it after the last: Refocus and the preview share it. The histogram is computed on one frame out of three, on one pixel out of eight in each direction.
+
+## Auto mode
+
+The target is a `Look` (mean luma, and log2 of red over blue, on the middle of the largest face) stored with a copy of the settings it was measured with, in the optional `auto` field of `presets.json`. The file version stays 1, so older files load.
+
+`AutoLoop` (tested on a fake camera and clock) decides when to look, `AutoLook` what to change, `AutoPilot` connects them to the camera:
+
+- **Menu open**: measures every 0.6 s, on the session the preview already holds.
+- **Another app has the camera running** (`CameraActivity`, CoreMediaIO, needs no camera access): opens the camera, corrects until three steady measures, releases it, looks again 30 s later. macOS also reports Facet's own stream, for 1 to 2 s after it stops, so the question is only asked 3 s after Facet let the camera go.
+- **Otherwise** the camera stays off. No face, no correction.
+
+Corrections write only the controls that change, through the camera queue. They never go through a preset change, which would blur the image to restart the autofocus. A write is refused once the user has left Auto. Auto starts again from the target's settings when chosen and after each plug-in; its adjustments are never saved.
+
+Measures and writes are logged as numbers: `log show --last 1h --predicate 'subsystem == "io.github.pilok.facet"'`.
 
 ## Why the extension unit is off-limits
 

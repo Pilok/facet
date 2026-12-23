@@ -49,6 +49,8 @@
 "Rename" = "Renommer";
 "Delete “%@”?" = "Supprimer « %@ » ?";
 "Delete" = "Supprimer";
+"Save first?" = "Sauver avant ?";
+"No" = "Non";
 "Save" = "Sauver";
 "Cancel" = "Annuler";
 "Go back to your preset" = "Reprendre le profil manuel";

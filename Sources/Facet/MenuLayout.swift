@@ -5,7 +5,13 @@ import SwiftUI
 /// reaches `AppModel`. Lives as long as the app, so the menu reopens as it was left.
 @MainActor
 final class MenuLayout: ObservableObject {
-    enum Prompt { case new, rename, delete }
+    enum Prompt {
+        case new, rename, delete
+        /// Auto was chosen with unsaved changes.
+        case leaveForAuto
+
+        var asksName: Bool { self == .new || self == .rename }
+    }
 
     /// For the design review. Not saved: Facet starts dark.
     @Published var light = false

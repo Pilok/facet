@@ -31,7 +31,7 @@ struct PresetRow: View {
             }
             if model.hasAutoTarget {
                 Divider()
-                choice(Text("Auto"), current: model.isAuto) { model.selectAuto() }
+                choice(Text("Auto"), current: model.isAuto) { chooseAuto() }
             }
             if !model.isAuto {
                 Divider()
@@ -66,10 +66,15 @@ struct PresetRow: View {
 
     // MARK: Auto
 
+    /// Auto starts from the target's settings: unsaved changes would be lost.
+    private func chooseAuto() {
+        if model.isDirty { layout.ask(.leaveForAuto) } else { model.selectAuto() }
+    }
+
     private var autoButton: some View {
         Button {
             layout.endPrompt()
-            if model.isAuto { model.select(model.library.lastUsed) } else { model.selectAuto() }
+            if model.isAuto { model.select(model.library.lastUsed) } else { chooseAuto() }
         } label: {
             HStack(spacing: 5) {
                 Glyph(.auto).frame(width: 19, height: 19)
@@ -140,7 +145,7 @@ struct PresetFooter: View {
     }
 }
 
-/// Asks for a name, or to confirm a deletion. A refused name keeps the field open, with the reason above it.
+/// Asks for a name, or to confirm a loss. A refused name keeps the field open, with the reason above it.
 private struct PresetPrompt: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var layout: MenuLayout
@@ -152,9 +157,12 @@ private struct PresetPrompt: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if prompt == .delete {
+            switch prompt {
+            case .delete:
                 Text("Delete “\(model.working.name)”?").foregroundStyle(paint.signal).lineLimit(2)
-            } else {
+            case .leaveForAuto:
+                Text("Save first?").foregroundStyle(paint.ink)
+            case .new, .rename:
                 TextField("Preset name", text: $layout.name)
                     .textFieldStyle(.roundedBorder)
                     .focused($focused)
@@ -165,13 +173,16 @@ private struct PresetPrompt: View {
             Button("Cancel", action: cancel)
                 .buttonStyle(ActionStyle(role: .secondary))
                 .keyboardShortcut(.cancelAction)
+            if prompt == .leaveForAuto {
+                Button("No", action: startAuto).buttonStyle(ActionStyle(role: .secondary))
+            }
             Button(action: confirm) { confirmLabel }
                 .buttonStyle(ActionStyle(role: prompt == .delete ? .destructive : .primary))
         }
         .padding(.vertical, 6)
         // In the text field, Escape would close the whole menu before reaching Cancel.
         .onExitCommand(perform: cancel)
-        .onAppear { focused = prompt != .delete }
+        .onAppear { focused = prompt.asksName }
     }
 
     private var confirmLabel: Text {
@@ -179,6 +190,7 @@ private struct PresetPrompt: View {
         case .new: Text("Create")
         case .rename: Text("Rename")
         case .delete: Text("Delete")
+        case .leaveForAuto: Text("Save")
         }
     }
 
@@ -188,8 +200,15 @@ private struct PresetPrompt: View {
         case .new: model.newPreset(named: layout.name)
         case .rename: model.rename(to: layout.name)
         case .delete: model.deleteCurrent()
+        case .leaveForAuto: model.saveToCurrent()
         }
-        if done { cancel() } else { wasRefused = true }
+        guard done else { wasRefused = true; return }
+        if prompt == .leaveForAuto { startAuto() } else { cancel() }
+    }
+
+    private func startAuto() {
+        cancel()
+        model.selectAuto()
     }
 
     private func cancel() {

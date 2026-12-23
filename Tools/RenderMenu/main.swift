@@ -36,8 +36,8 @@ MainActor.assumeIsolated {
         }
     }
 
-    @MainActor func shot(_ name: String, _ stage: Stage, settle: Double = 0.35) {
-        // Far outside every screen: nothing appears while it runs.
+    /// Far outside every screen: nothing appears while it runs.
+    @MainActor func open(_ stage: Stage) -> NSWindow {
         let view = NSHostingView(rootView: MenuView(layout: stage.layout).environmentObject(stage.model))
         let window = NSWindow(contentRect: NSRect(x: -5000, y: -5000, width: 380, height: 900), styleMask: .borderless, backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
@@ -45,6 +45,23 @@ MainActor.assumeIsolated {
         window.setContentSize(view.fittingSize)
         window.orderBack(nil)
         stage.model.menuVisibilityChanged(true)
+        return window
+    }
+
+    /// Points from the left, and from the top or, when negative, from the bottom of the menu.
+    @MainActor func click(_ x: Double, _ y: Double, in window: NSWindow) {
+        window.setContentSize(window.contentView!.fittingSize)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: y < 0 ? -y : window.frame.height - y), modifierFlags: [],
+                                                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                                                context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!)
+            wait(0.05)
+        }
+        wait(0.3)
+    }
+
+    @MainActor func shot(_ name: String, _ stage: Stage, settle: Double = 0.35) {
+        let window = open(stage), view = window.contentView!
         wait(settle)
         window.setContentSize(view.fittingSize)
         view.layoutSubtreeIfNeeded()
@@ -109,6 +126,37 @@ MainActor.assumeIsolated {
         let before = stage.model.working
         stage.model.set(.brightness, raw: 200)
         check("Auto locks the settings", stage.model.working == before && !stage.model.canAdjust)
+    }
+    state("auto-unsaved") { stage in
+        let model = stage.model, window = open(stage)
+        @MainActor func stored() -> Int? { model.library.preset(named: "Day")?.values[.brightness] }
+        @MainActor func auto() { click(266, 333, in: window) }
+        @MainActor func answer(_ x: Double) { click(x, -32, in: window) }
+        wait(0.3)
+        auto()
+        check("without unsaved changes Auto starts at once", model.isAuto && stage.layout.prompt == nil)
+        auto()
+        model.set(.brightness, raw: 150)
+        auto()
+        check("Auto asks before dropping unsaved changes", stage.layout.prompt == .leaveForAuto && !model.isAuto && model.value(.brightness) == 150)
+        answer(180)
+        check("Cancel stays on the preset and keeps the changes", stage.layout.prompt == nil && !model.isAuto && model.isDirty && model.value(.brightness) == 150)
+        auto(); answer(262)
+        check("No goes to Auto without saving", stage.layout.prompt == nil && model.isAuto && stored() == 110)
+        auto()
+        check("Auto again gives the saved preset back", !model.isAuto && !model.isDirty && model.value(.brightness) == 110)
+        model.set(.brightness, raw: 150)
+        let home = file.deletingLastPathComponent().path
+        chmod(home, 0o500)
+        auto(); answer(335)
+        chmod(home, 0o700)
+        check("a failed save stays on the question and says so", stage.layout.prompt == .leaveForAuto && !model.isAuto && model.isDirty && model.noticeIsError)
+        answer(335)
+        check("Save keeps the changes, then goes to Auto", stage.layout.prompt == nil && model.isAuto && stored() == 150)
+        auto()
+        model.set(.brightness, raw: 170)
+        auto()
+        window.close()
     }
     state("auto-list") { $0.model.selectAuto(); $0.layout.toggleList() }
     let withoutTarget: Data = {

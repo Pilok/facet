@@ -349,8 +349,12 @@ final class AppModel: ObservableObject {
         applyWorking(.presetChange)
     }
 
-    func saveToCurrent() {
-        if mutate({ try $0.update(working) }) { isDirty = false }
+    /// Returns false, with a notice, when the file cannot be written.
+    @discardableResult
+    func saveToCurrent() -> Bool {
+        guard mutate({ try $0.update(working) }) else { return false }
+        isDirty = false
+        return true
     }
 
     /// Returns false, with a notice, when the name is refused or the file cannot be written.

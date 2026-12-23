@@ -49,6 +49,8 @@
 "Rename" = "Rename";
 "Delete “%@”?" = "Delete “%@”?";
 "Delete" = "Delete";
+"Save first?" = "Save first?";
+"No" = "No";
 "Save" = "Save";
 "Cancel" = "Cancel";
 "Go back to your preset" = "Go back to your preset";

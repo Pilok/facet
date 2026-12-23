@@ -3,263 +3,175 @@ import SwiftUI
 
 struct MenuView: View {
     @EnvironmentObject private var model: AppModel
-    @State private var naming: NameField?
-
-    private enum NameField { case new, rename }
+    @ObservedObject var layout: MenuLayout
+    @State private var room = WindowVisibility.room(on: nil)
+    /// A copy, because `PreviewModel` also publishes its histogram ten times a second: watching
+    /// it here would redraw the whole menu each time.
+    @State private var preview: PreviewModel.State = .off
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            statusLine
-            PreviewSection(preview: model.preview, connected: model.connected)
-            Divider()
-            presetList
-            Divider()
-            sliders
-            Divider()
-            if model.isAuto {
-                Text("Auto adjusts exposure, brightness and white balance to keep your target. Choose a preset to change settings.")
-                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            } else {
-                presetActions.disabled(model.isBusy)
+        let paint = Paint(light: layout.light)
+        FittedPanel(limit: room) {
+            VStack(spacing: 0) {
+                MenuHeader(layout: layout, canCapture: canCapture).frame(height: 50).inset()
+                PreviewSection(preview: model.preview, layout: layout, connected: model.connected)
+                CameraAlert()
+                Rule().inset()
+                PresetRow(layout: layout, canCapture: canCapture).frame(height: 52).inset()
+                if model.connected { SettingsSection(layout: layout, hasImage: preview == .live).inset() }
+                MenuNotices().inset()
+                PresetFooter(layout: layout).inset()
+                if model.connected { ToneSection(preview: model.preview, isOpen: layout.showsTone).inset() }
             }
+            .padding(.horizontal, MenuMetrics.margin)
+            .padding(.bottom, 12)
+            .frame(width: MenuMetrics.width)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.system(size: 14))
+        .foregroundStyle(paint.ink)
+        .tint(paint.value)
+        .background(WindowVisibility(light: layout.light, onRoom: { if $0 != room { room = $0 } }, onChange: visibilityChanged))
+        // Larger than the menu: the window may be a little taller for an image or two.
+        .background(paint.paper.padding(-400))
+        .environment(\.colorScheme, layout.light ? .light : .dark)
+        .onReceive(model.preview.$state) { preview = $0 }
+    }
+
+    private func visibilityChanged(_ visible: Bool) {
+        if !visible { layout.menuClosed() }
+        model.menuVisibilityChanged(visible)
+    }
+
+    private var canCapture: Bool { model.canAdjust && preview == .live }
+}
+
+extension AppModel {
+    /// Whether the settings may change now. Otherwise a control could write in the middle of another
+    /// camera operation, or fight with Auto or the vendor app.
+    var canAdjust: Bool { connected && !isBusy && !isAuto && status.camera != .composerRunning }
+}
+
+extension View {
+    /// Text and controls, a little further in than the image.
+    func inset() -> some View { padding(.horizontal, MenuMetrics.inset) }
+}
+
+struct Rule: View {
+    static let height = 0.75
+    @Environment(\.paint) private var paint
+
+    var body: some View { Rectangle().fill(paint.rule).frame(height: Self.height) }
+}
+
+// MARK: Header
+
+private struct MenuHeader: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject var layout: MenuLayout
+    let canCapture: Bool
+    @Environment(\.paint) private var paint
+
+    var body: some View {
+        HStack(spacing: 9) {
+            Mark().frame(width: 24, height: 19)
+            Text(verbatim: "Facet").font(.system(size: 20, weight: .semibold)).tracking(-0.88)
+            Spacer()
+            Text(verbatim: model.profile.name).font(.system(size: 14, weight: .medium)).tracking(-0.2).foregroundStyle(paint.device)
+            options
+        }
+    }
+
+    private var options: some View {
+        Menu {
+            Toggle("Light appearance", isOn: $layout.light)
+            Divider()
+            Toggle("Show all settings", isOn: Binding(get: { layout.showsList }, set: { if $0 != layout.showsList { layout.toggleList() } }))
+                .disabled(!model.connected)
+            Button("Set the Auto target") { model.captureAutoTarget() }
+                .disabled(!canCapture)
+                .help(Text("Auto then keeps your face as bright and as warm as it is now."))
+            Toggle("Try shadows and highlights", isOn: $layout.showsTone).disabled(!model.connected)
             Divider()
             Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
-            Button("Quit Facet") { NSApplication.shared.terminate(nil) }
-                .keyboardShortcut("q")
+            Button("Quit Facet") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
+        } label: {
+            Mark(style: .grid).frame(width: 19, height: 15).frame(width: 26, height: 30).contentShape(Rectangle())
         }
-        .padding(14)
-        .frame(width: 320)
-        .background(WindowVisibility { model.menuVisibilityChanged($0) })
-    }
-
-    // MARK: Sections
-
-    private var statusLine: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 6) {
-                Circle().fill(statusColor).frame(width: 8, height: 8)
-                Text(statusText).font(.callout).lineLimit(2)
-            }
-            if let notice = model.status.notice {
-                HStack(alignment: .top) {
-                    Text(notice).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    Spacer()
-                    Button { model.dismissNotice() } label: { Image(systemName: "xmark") }
-                        .buttonStyle(.plain).foregroundStyle(.secondary)
-                        .help(Text("Dismiss"))
-                }
-            }
-        }
-    }
-
-    private var presetList: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            ForEach(model.library.presets, id: \.name) { preset in
-                let current = !model.isAuto && preset.name == model.working.name
-                row(Text(preset.name), current: current, edited: current && model.isDirty) { model.select(preset.name) }
-            }
-            if model.hasAutoTarget {
-                row(Text("Auto"), current: model.isAuto) { model.selectAuto() }
-            }
-        }
-        .disabled(model.isBusy)
-    }
-
-    private func row(_ name: Text, current: Bool, edited: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Image(systemName: "checkmark").opacity(current ? 1 : 0)
-                name
-                if edited {
-                    Text("•").foregroundStyle(.secondary).help(Text("Unsaved changes"))
-                }
-                Spacer()
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var sliders: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(model.visibleControls, id: \.id) { spec in
-                ControlRow(spec: spec)
-            }
-        }
-        .disabled(!model.connected || model.isBusy || model.isAuto)
-    }
-
-    @ViewBuilder
-    private var presetActions: some View {
-        if let field = naming {
-            NameEntry(initial: field == .rename ? model.working.name : "") { name in
-                if let name {
-                    switch field {
-                    case .new: model.newPreset(named: name)
-                    case .rename: model.rename(to: name)
-                    }
-                }
-                naming = nil
-            }
-        } else {
-            Button("Save to “\(model.working.name)”") { model.saveToCurrent() }
-                .disabled(!model.isDirty)
-            HStack {
-                Button("New…") { naming = .new }
-                Button("Rename…") { naming = .rename }
-                Button("Delete") { model.deleteCurrent() }
-                    .disabled(model.library.presets.count < 2)
-            }
-            AutoTargetButton(preview: model.preview)
-        }
-    }
-
-    // MARK: Status
-
-    private var statusColor: Color {
-        if model.isBusy { return .blue }
-        switch model.status.camera {
-        case .ok: return .green
-        case .notConnected: return .gray
-        case .mismatch, .composerRunning: return .orange
-        }
-    }
-
-    private var statusText: String {
-        if model.status.isRefocusing { return String(localized: "Refocusing…") }
-        if model.isMeasuring { return String(localized: "Measuring your face…") }
-        switch model.status.camera {
-        case .notConnected: return String(localized: "Opal C1 not connected")
-        case .ok: return String(localized: "Opal C1: \(model.currentName)")
-        case .mismatch: return String(localized: "Some settings did not stick. Choose the preset again.")
-        case .composerRunning: return String(localized: "Opal Composer is running and overrides these settings. Quit it to use Facet.")
-        }
+        .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden)
+        .padding(.leading, 4)
+        .accessibilityLabel(Text("Facet options"))
+        .help(Text("Facet options"))
     }
 }
 
-/// Its own view, because it follows the preview's state, which `AppModel` does not publish.
-private struct AutoTargetButton: View {
+// MARK: Messages
+
+/// What is wrong with the camera's settings, and the way out. Stays until it is solved.
+private struct CameraAlert: View {
     @EnvironmentObject private var model: AppModel
-    @ObservedObject var preview: PreviewModel
+    @Environment(\.paint) private var paint
 
     var body: some View {
-        Button("Use this look as the Auto target") { model.captureAutoTarget() }
-            .disabled(!model.connected || preview.state != .live || model.status.camera == .composerRunning)
-            .help(Text("Auto then keeps your face as bright and as warm as it is now."))
+        if let text {
+            HStack(spacing: 8) {
+                Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 13)).accessibilityHidden(true)
+                Text(text).font(.system(size: 14, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if model.status.camera != .composerRunning {
+                    // Keeps the changes in progress. The alert only leaves once the camera has taken them.
+                    Button("Reapply") { model.applyWorking(.presetChange) }.buttonStyle(ActionStyle()).disabled(model.isBusy)
+                }
+            }
+            .foregroundStyle(paint.signal)
+            .inset()
+            .padding(.top, 2).padding(.bottom, 12)
+        }
+    }
+
+    private var text: LocalizedStringKey? {
+        guard model.connected else { return nil }
+        switch model.status.camera {
+        case .composerRunning: return "Quit Opal Composer to use Facet."
+        case .mismatch: return "The C1 refused a setting."
+        case .notConnected: return model.isUnreachable ? "The C1 is not responding." : nil
+        case .ok: return nil
+        }
     }
 }
 
-/// One slider, shown in user units (EV, K, saturation offset), written in raw units.
-private struct ControlRow: View {
+/// The operation in progress, and the last message until it is dismissed.
+private struct MenuNotices: View {
     @EnvironmentObject private var model: AppModel
-    let spec: ControlSpec
+    @Environment(\.paint) private var paint
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(title)
-                Spacer()
-                if spec.id == .focus {
-                    Toggle("Autofocus", isOn: Binding(get: { model.autofocus }, set: { model.setAutofocus($0) }))
-                        .toggleStyle(.switch)
-                        .controlSize(.mini)
-                }
-                if !cameraDecides {
-                    Text(valueText).monospacedDigit().foregroundStyle(.secondary)
-                }
+        if let progress {
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(progress)
+                Spacer(minLength: 0)
             }
-            if !cameraDecides {
-                // No `step`: it draws one tick per value, a solid bar on wide ranges.
-                // The binding rounds to whole values.
-                Slider(value: binding, in: displayRange)
-                    .controlSize(.small)
-                if spec.id == .focus {
-                    Button("Refocus") { model.refocus() }
-                        .controlSize(.small)
-                        .disabled(model.status.isRefocusing)
-                }
+            .padding(.top, 8).padding(.bottom, 12)
+        }
+        if let notice = model.status.notice {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: model.noticeIsError ? "exclamationmark.triangle.fill" : "checkmark.circle")
+                    .font(.system(size: 13)).accessibilityHidden(true)
+                Text(notice).fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                Button { model.dismissNotice() } label: { Image(systemName: "xmark.circle.fill") }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Dismiss"))
+                    .help(Text("Dismiss"))
             }
+            .foregroundStyle(model.noticeIsError ? paint.signal : paint.ink)
+            .padding(.top, 8).padding(.bottom, 12)
         }
     }
 
-    /// Autofocus on: a fixed position would be refused by the camera.
-    private var cameraDecides: Bool { spec.id == .focus && model.autofocus }
-
-    private var raw: Int { model.value(spec.id) }
-
-    private var title: LocalizedStringKey {
-        switch spec.id {
-        case .exposure: "Exposure"
-        case .brightness: "Brightness"
-        case .contrast: "Contrast"
-        case .saturation: "Saturation"
-        case .sharpness: "Sharpness"
-        case .whiteBalance: "White balance"
-        case .focus: "Focus"
-        case .powerLine, .whiteBalanceAuto, .focusAuto: ""
-        }
-    }
-
-    private var displayRange: ClosedRange<Double> {
-        switch spec.id {
-        case .exposure:
-            Double(Conversions.ev(fromExposure: spec.range.upperBound))...Double(Conversions.ev(fromExposure: spec.range.lowerBound))
-        case .saturation:
-            Double(Conversions.offset(fromRaw: spec.range.lowerBound))...Double(Conversions.offset(fromRaw: spec.range.upperBound))
-        default:
-            Double(spec.range.lowerBound)...Double(spec.range.upperBound)
-        }
-    }
-
-    private var displayValue: Int {
-        switch spec.id {
-        case .exposure: Conversions.ev(fromExposure: raw)
-        case .saturation: Conversions.offset(fromRaw: raw)
-        default: raw
-        }
-    }
-
-    private var valueText: String {
-        switch spec.id {
-        case .exposure: String(format: "%+d EV", displayValue)
-        case .saturation: String(format: "%+d", displayValue)
-        case .whiteBalance: "\(displayValue) K"
-        default: "\(displayValue)"
-        }
-    }
-
-    private var binding: Binding<Double> {
-        Binding(
-            get: { Double(displayValue) },
-            set: { newValue in
-                let shown = Int(newValue.rounded())
-                let raw: Int = switch spec.id {
-                case .exposure: Conversions.exposure(fromEV: shown)
-                case .saturation: Conversions.raw(fromOffset: shown)
-                default: shown
-                }
-                model.set(spec.id, raw: raw)
-            }
-        )
-    }
-}
-
-/// Inline name field for New… and Rename…. Calls back with nil on cancel.
-private struct NameEntry: View {
-    let initial: String
-    let done: (String?) -> Void
-    @State private var text = ""
-    @FocusState private var focused: Bool
-
-    var body: some View {
-        HStack {
-            TextField("Preset name", text: $text)
-                .textFieldStyle(.roundedBorder)
-                .focused($focused)
-                .onSubmit { done(text) }
-            Button("OK") { done(text) }.keyboardShortcut(.defaultAction)
-            Button("Cancel") { done(nil) }.keyboardShortcut(.cancelAction)
-        }
-        .onAppear { text = initial; focused = true }
+    private var progress: LocalizedStringKey? {
+        if model.status.isRefocusing { return "Refocusing…" }
+        return model.isMeasuring ? "Measuring your face…" : nil
     }
 }

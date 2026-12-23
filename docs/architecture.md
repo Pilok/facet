@@ -33,7 +33,7 @@ flowchart LR
 |---|---|
 | `FacetCore` | Everything that can be tested without a camera: device profile, conversions, presets and their JSON store, apply engine, arrival coalescing, focus search, sharpness metric. Talks to hardware only through the `UVCDevice` protocol. |
 | `FacetHardware` | `IOKitUVCDevice` (UVC `GET_CUR`/`SET_CUR` on the control pipe), `DeviceMonitor` (IOKit plug and unplug notifications, wake), `FrameGrabber` (the one AVFoundation session, shared through `CameraLease`) and `Refocuser` (Vision face detection). |
-| `Facet` | The menu bar app. `AppModel` owns the state; what the menu says about the camera follows `StatusModel` (FacetCore, tested). |
+| `Facet` | The menu bar app. `AppModel` owns the state, `MenuLayout` what the menu shows (never saved, never sent to the camera); what the menu says about the camera follows `StatusModel` (FacetCore, tested). |
 | `facet-cli` | Hardware checks from the terminal. |
 
 ## One camera queue
@@ -58,11 +58,15 @@ Without the camera, the icon disappears 5 s after the menu is closed. Facet keep
 
 ## Menu window size
 
-The `MenuBarExtra` window grows with its content but keeps its height when the content gets shorter. `WindowVisibility`, the background of the menu, resizes it to the menu's height and keeps its top in place.
+The root of the menu has one height, rounded up to a whole point (`FittedPanel`), and scrolls when the screen is too short. macOS follows that height only in part: the `MenuBarExtra` window of an app built by SwiftPM does not shrink, and no window grows during a drag. The menu is then centered in a window of the wrong height, and everything shifts. `WindowVisibility`, the background of the menu, sets the window to the menu's height in the same layout pass and keeps its top in place, so no image shows the gap.
+
+## Menu movements
+
+Two parts of the menu change height: the histogram (`ExpandingGraph`, 300 ms) and the settings (`ExpandingTools`, 265 ms). Each has its own clock, `Travel`, which runs from 0 to 1 at 120 Hz along a smoothstep and stops when it arrives. Turned back on the way, it starts from where it is and takes √distance of the full time. With Reduce Motion it jumps. SwiftUI animations are not used here: the window would not follow them. `Tests/FacetTests/motion.csv` holds the curves of the validated design.
 
 ## Preview and histogram
 
-`PreviewModel` holds the camera while the menu window is on screen (`WindowVisibility`) and the C1 is connected. One loop opens and closes it, so quick openings never overlap. `CameraLease` opens the session for its first user and closes it after the last: Refocus and the preview share it. The histogram is computed on one frame out of three, on one pixel out of eight in each direction. It also counts the pixels where detail is lost: luma at 15 or less, or any colour at 248 or more. From 1 % of the image, the matching end of the graph turns orange; it is full at 10 %.
+`PreviewModel` holds the camera while the menu window is on screen (`WindowVisibility`) and the C1 is connected. One loop opens and closes it, so quick openings never overlap. `CameraLease` opens the session for its first user and closes it after the last: Refocus and the preview share it. The histogram is computed on one frame out of three, on one pixel out of eight in each direction. It also counts the pixels where detail is lost: luma at 15 or less, or any colour at 248 or more. From 1 % of the image, the matching end of the graph turns coral; it is full at 10 %.
 
 ## Shadows and highlights (prototype)
 

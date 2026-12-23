@@ -1,0 +1,45 @@
+import FacetCore
+import SwiftUI
+
+/// What the menu shows and how, apart from the camera and the presets: nothing here ever
+/// reaches `AppModel`. Lives as long as the app, so the menu reopens as it was left.
+@MainActor
+final class MenuLayout: ObservableObject {
+    enum Prompt { case new, rename, delete }
+
+    /// For the design review. Not saved: Facet starts dark.
+    @Published var light = false
+    /// The setting shown when the list is closed.
+    @Published var selected: ControlID = .exposure
+    @Published var showsTone = false
+    @Published private(set) var showsList = false
+    @Published private(set) var showsGraph = false
+    /// The question asked at the bottom of the menu, and the name typed there.
+    @Published private(set) var prompt: Prompt?
+    @Published var name = ""
+
+    let tools = Travel(duration: Motion.toolsDuration)
+    let graph = Travel(duration: Motion.graphDuration)
+
+    func toggleList() {
+        showsList.toggle()
+        tools.move(to: showsList)
+    }
+
+    func toggleGraph() {
+        showsGraph.toggle()
+        graph.move(to: showsGraph)
+    }
+
+    func ask(_ prompt: Prompt, name: String = "") {
+        self.name = name
+        self.prompt = prompt
+    }
+
+    func endPrompt() { prompt = nil }
+
+    func menuClosed() {
+        tools.finish()
+        graph.finish()
+    }
+}

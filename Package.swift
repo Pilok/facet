@@ -16,5 +16,7 @@ let package = Package(
         // Localizations are copied into the app bundle by scripts/build-app.sh.
         .executableTarget(name: "Facet", dependencies: ["FacetCore", "FacetHardware"], exclude: ["Resources"]),
         .testTarget(name: "FacetCoreTests", dependencies: ["FacetCore"]),
+        // `motion.csv` is read from the sources.
+        .testTarget(name: "FacetTests", dependencies: ["Facet", "FacetCore"], exclude: ["motion.csv"]),
     ]
 )

@@ -18,6 +18,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/Facet"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+cp Resources/Facet.icns "$APP/Contents/Resources/"
 cp -R Sources/Facet/Resources/*.lproj "$APP/Contents/Resources/"
 
 codesign --force --options runtime --timestamp=none \

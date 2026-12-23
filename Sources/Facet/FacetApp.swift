@@ -4,15 +4,20 @@ import SwiftUI
 struct FacetApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = AppModel()
+    /// In a `State`, so that opening the list does not rebuild the scene.
+    @State private var layout = MenuLayout()
 
     var body: some Scene {
         MenuBarExtra(isInserted: iconInserted) {
-            MenuView().environmentObject(model)
+            MenuView(layout: layout).environmentObject(model)
         } label: {
-            Image(systemName: model.iconName)
-                .foregroundStyle(model.connected ? .primary : .secondary)
+            icon.accessibilityLabel(Text(verbatim: "Facet"))
         }
         .menuBarExtraStyle(.window)
+    }
+
+    private var icon: Image {
+        model.needsAttention ? Image(systemName: "exclamationmark.triangle") : Image(nsImage: Mark.menuBarImage(dimmed: !model.connected))
     }
 
     /// SwiftUI writes the same value back on every update: publishing it again would loop for ever.

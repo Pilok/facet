@@ -44,6 +44,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var isAuto: Bool
     @Published private(set) var isMeasuring = false
     @Published private(set) var status = StatusModel()
+    /// Whether `status.notice` reports a failure. Set before the notice itself.
+    private(set) var noticeIsError = false
+    /// Plugged in, but the last write found no camera to talk to.
+    @Published private(set) var isUnreachable = false
     @Published private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
 
     private let store: PresetStore
@@ -70,7 +74,7 @@ final class AppModel: ObservableObject {
             slot.apply(preset, profile: profile)
         }
         if recovered != nil {
-            status.post(String(localized: "Presets file was unreadable; a backup was kept."))
+            post(String(localized: "Presets file was unreadable; a backup was kept."))
             try? store.save(library)
         }
         observeComposer()
@@ -82,15 +86,15 @@ final class AppModel: ObservableObject {
 
     // MARK: Display
 
-    var iconName: String {
+    /// Replaces the icon in the menu bar with a warning sign.
+    var needsAttention: Bool {
         switch status.camera {
-        case .mismatch, .composerRunning: "exclamationmark.triangle"
-        default: "camera.aperture"
+        case .mismatch, .composerRunning: true
+        case .notConnected, .ok: false
         }
     }
 
     var hasAutoTarget: Bool { library.auto != nil }
-    var currentName: String { isAuto ? String(localized: "Auto") : working.name }
     /// Presets and sliders stay still while the camera is being measured.
     var isBusy: Bool { status.isRefocusing || isMeasuring }
 
@@ -117,16 +121,21 @@ final class AppModel: ObservableObject {
             switch reason {
             case .arrival:
                 await scheduler.arrival(make, confirmAfter: Self.arrivalConfirm) { outcome in
-                    await MainActor.run { self.status.applied(outcome) }
+                    await MainActor.run { self.applied(outcome) }
                 }
             case .presetChange:
                 await scheduler.change(make, confirmAfter: Self.arrivalConfirm) { outcome in
-                    await MainActor.run { self.status.applied(outcome) }
+                    await MainActor.run { self.applied(outcome) }
                 } followUp: {
                     await self.restartAutofocus()
                 }
             }
         }
+    }
+
+    private func applied(_ outcome: ApplyOutcome) {
+        status.applied(outcome)
+        isUnreachable = connected && outcome == .disconnected
     }
 
     /// After a preset change the C1 keeps its lens where it was until something moves in front
@@ -139,14 +148,15 @@ final class AppModel: ObservableObject {
                                                        settle: Self.autofocusRestartSettle)
         } catch UVCError.disconnected {
             slot.reset()
-            status.applied(.disconnected)
+            applied(.disconnected)
         } catch {
-            status.applied(.mismatched([.focusAuto]))
+            applied(.mismatched([.focusAuto]))
         }
     }
 
     private func deviceChanged(_ isConnected: Bool) {
         status.connectionChanged(isConnected)
+        isUnreachable = false
         slot.reset()
         updatePreview()
         updateIcon()
@@ -226,12 +236,12 @@ final class AppModel: ObservableObject {
                 try? await Task.sleep(for: .milliseconds(100))
             }
             guard looks.count >= 5, let target = Look.median(of: looks) else {
-                status.post(String(localized: "No face in the image. Face the camera, then try again."))
+                post(String(localized: "No face in the image. Face the camera, then try again."))
                 return
             }
             logAuto(String(format: "target luma=%.0f warmth=%+.2f", target.luma, target.warmth))
             if mutate({ $0.setAutoTarget(target, base: base) }) {
-                status.post(String(localized: "Target saved. Choose Auto in the list to use it."))
+                post(String(localized: "Target saved. Choose Auto to use it."), isError: false)
             }
         }
     }
@@ -277,17 +287,17 @@ final class AppModel: ObservableObject {
             throw error
         } catch UVCError.disconnected {
             slot.reset()
-            status.applied(.disconnected)
+            applied(.disconnected)
             throw UVCError.disconnected
         } catch {
-            status.applied(.mismatched(specs.map(\.id)))
+            applied(.mismatched(specs.map(\.id)))
             throw error
         }
     }
 
     /// A write that went through proves the camera answers again after an error.
     private func writeSucceeded() {
-        if status.camera == .mismatch || status.camera == .notConnected { status.applied(.ok) }
+        if status.camera == .mismatch || status.camera == .notConnected { applied(.ok) }
     }
 
     /// Auto rests while the vendor app holds the settings.
@@ -321,9 +331,9 @@ final class AppModel: ObservableObject {
                 writeSucceeded()
             } catch UVCError.disconnected {
                 slot.reset()
-                status.applied(.disconnected)
+                applied(.disconnected)
             } catch {
-                status.applied(.mismatched([id]))
+                applied(.mismatched([id]))
             }
         }
     }
@@ -343,25 +353,31 @@ final class AppModel: ObservableObject {
         if mutate({ try $0.update(working) }) { isDirty = false }
     }
 
-    func newPreset(named name: String) {
+    /// Returns false, with a notice, when the name is refused or the file cannot be written.
+    func newPreset(named name: String) -> Bool {
         var preset = working
         preset.name = name
-        guard mutate({ try $0.add(preset) }), let added = library.presets.last else { return }
+        guard mutate({ try $0.add(preset) }), let added = library.presets.last else { return false }
         working = added
         isDirty = false
         mutate { try $0.markUsed(added.name) }
+        return true
     }
 
     /// The working preset is always the last-used one, so after a rename its name is `lastUsed`.
-    func rename(to name: String) {
+    /// Returns false, with a notice, when it fails.
+    func rename(to name: String) -> Bool {
         let old = working.name
-        if mutate({ try $0.rename(old, to: name) }) { working.name = library.lastUsed }
+        guard mutate({ try $0.rename(old, to: name) }) else { return false }
+        working.name = library.lastUsed
+        return true
     }
 
-    func deleteCurrent() {
-        if mutate({ try $0.delete(working.name) }) {
-            select(library.lastUsed)
-        }
+    /// Returns false, with a notice, when it fails.
+    func deleteCurrent() -> Bool {
+        guard mutate({ try $0.delete(working.name) }) else { return false }
+        select(library.lastUsed)
+        return true
     }
 
     func refocus() {
@@ -379,18 +395,18 @@ final class AppModel: ObservableObject {
                     await MainActor.run { self.recordFocus(value) }
                     return value
                 }
-                status.post(String(localized: "Focus set: \(value)"))
+                post(String(localized: "Focus set: \(value)"), isError: false)
             } catch RefocusError.cameraBusy {
-                status.post(String(localized: "Camera busy, try again outside a call."))
+                post(String(localized: "Camera busy, try again outside a call."))
             } catch RefocusError.permissionDenied {
-                status.post(String(localized: "Camera access denied. Allow Facet in System Settings › Privacy & Security › Camera."))
+                post(String(localized: "Camera access denied. Allow Facet in System Settings › Privacy & Security › Camera."))
             } catch FocusSearchError.noContrast {
-                status.post(String(localized: "Not enough detail to focus. Add light or face the camera, then try again."))
+                post(String(localized: "Not enough detail to focus. Add light or face the camera, then try again."))
             } catch RefocusError.disconnected, UVCError.disconnected {
                 slot.reset()
-                status.applied(.disconnected)
+                applied(.disconnected)
             } catch {
-                status.post(String(localized: "Refocus failed."))
+                post(String(localized: "Refocus failed."))
             }
         }
     }
@@ -405,11 +421,16 @@ final class AppModel: ObservableObject {
 
     func dismissNotice() { status.dismissNotice() }
 
+    private func post(_ text: String, isError: Bool = true) {
+        noticeIsError = isError
+        status.post(text)
+    }
+
     func setLaunchAtLogin(_ on: Bool) {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            status.post(String(localized: "Could not change the login item."))
+            post(String(localized: "Could not change the login item."))
         }
         launchAtLogin = SMAppService.mainApp.status == .enabled
     }
@@ -426,9 +447,9 @@ final class AppModel: ObservableObject {
             library = copy
             return true
         } catch let error as PresetError {
-            status.post(Self.text(for: error))
+            post(Self.text(for: error))
         } catch {
-            status.post(String(localized: "Could not save presets."))
+            post(String(localized: "Could not save presets."))
         }
         return false
     }

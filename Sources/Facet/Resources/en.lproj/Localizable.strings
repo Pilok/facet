@@ -1,54 +1,83 @@
-"Desk" = "Desk";
-"Presets file was unreadable; a backup was kept." = "Presets file was unreadable; a backup was kept.";
+/* Header and its menu */
+"Facet options" = "Facet options";
+"Light appearance" = "Light appearance";
+"Show all settings" = "Show all settings";
+"Set the Auto target" = "Set the Auto target";
+"Auto then keeps your face as bright and as warm as it is now." = "Auto then keeps your face as bright and as warm as it is now.";
+"Try shadows and highlights" = "Try shadows and highlights";
+"Launch at login" = "Launch at login";
+"Quit Facet" = "Quit Facet";
+
+/* Preview */
+"Connect the Opal C1 to see the preview." = "Connect the Opal C1 to see the preview.";
+"Allow Facet in System Settings › Privacy & Security › Camera." = "Allow Facet in System Settings › Privacy & Security › Camera.";
+"No image. Trying again…" = "No image. Trying again…";
+"Histogram" = "Histogram";
+"Enlarge or reduce the histogram" = "Enlarge or reduce the histogram";
+"Too dark" = "Too dark";
+"Burnt" = "Burnt";
+
+/* Camera alerts and messages */
+"Quit Opal Composer to use Facet." = "Quit Opal Composer to use Facet.";
+"The C1 refused a setting." = "The C1 refused a setting.";
+"The C1 is not responding." = "The C1 is not responding.";
+"Reapply" = "Reapply";
+"Refocusing…" = "Refocusing…";
+"Measuring your face…" = "Measuring your face…";
+"Dismiss" = "Dismiss";
 "Focus set: %lld" = "Focus set: %lld";
+"Refocus failed." = "Refocus failed.";
+"Not enough detail to focus. Add light or face the camera, then try again." = "Not enough detail to focus. Add light or face the camera, then try again.";
 "Camera busy, try again outside a call." = "Camera busy, try again outside a call.";
 "Camera access denied. Allow Facet in System Settings › Privacy & Security › Camera." = "Camera access denied. Allow Facet in System Settings › Privacy & Security › Camera.";
-"Refocus failed." = "Refocus failed.";
+"No face in the image. Face the camera, then try again." = "No face in the image. Face the camera, then try again.";
+"Target saved. Choose Auto to use it." = "Target saved. Choose Auto to use it.";
 "Could not change the login item." = "Could not change the login item.";
+
+/* Presets */
+"Desk" = "Desk";
+"Auto" = "Auto";
+"Create the Auto target" = "Create the Auto target";
+"Auto target" = "Auto target";
+"Unsaved changes" = "Unsaved changes";
+"Save current settings" = "Save current settings";
+"New preset…" = "New preset…";
+"Rename…" = "Rename…";
+"Delete…" = "Delete…";
+"Preset name" = "Preset name";
+"Create" = "Create";
+"Rename" = "Rename";
+"Delete “%@”?" = "Delete “%@”?";
+"Delete" = "Delete";
+"Save" = "Save";
+"Cancel" = "Cancel";
+"Go back to your preset" = "Go back to your preset";
+"Keep the image close to the Auto target" = "Keep the image close to the Auto target";
+"Presets file was unreadable; a backup was kept." = "Presets file was unreadable; a backup was kept.";
 "Could not save presets." = "Could not save presets.";
 "Name cannot be empty." = "Name cannot be empty.";
 "A preset with this name already exists." = "A preset with this name already exists.";
 "Preset not found." = "Preset not found.";
 "The last preset cannot be deleted." = "The last preset cannot be deleted.";
-"Launch at login" = "Launch at login";
-"Quit Facet" = "Quit Facet";
-"Unsaved changes" = "Unsaved changes";
-"Save to “%@”" = "Save to “%@”";
-"New…" = "New…";
-"Rename…" = "Rename…";
-"Delete" = "Delete";
-"Opal C1 not connected" = "Opal C1 not connected";
-"Opal C1: %@" = "Opal C1: %@";
-"Some settings did not stick. Choose the preset again." = "Some settings did not stick. Choose the preset again.";
-"Opal Composer is running and overrides these settings. Quit it to use Facet." = "Opal Composer is running and overrides these settings. Quit it to use Facet.";
-"Refocusing…" = "Refocusing…";
-"Refocus" = "Refocus";
+
+/* Settings */
+"All settings" = "All settings";
+"Back to one setting" = "Back to one setting";
+"Drag to adjust. Hold Shift for fine steps, or use the arrow keys." = "Drag to adjust. Hold Shift for fine steps, or use the arrow keys.";
 "Exposure" = "Exposure";
 "Brightness" = "Brightness";
 "Contrast" = "Contrast";
+"Temperature" = "Temperature";
 "Saturation" = "Saturation";
 "Sharpness" = "Sharpness";
-"White balance" = "White balance";
 "Focus" = "Focus";
-"Preset name" = "Preset name";
-"OK" = "OK";
-"Cancel" = "Cancel";
-"Not enough detail to focus. Add light or face the camera, then try again." = "Not enough detail to focus. Add light or face the camera, then try again.";
-"Dismiss" = "Dismiss";
+"Position" = "Position";
 "Autofocus" = "Autofocus";
-"Connect the Opal C1 to see the preview." = "Connect the Opal C1 to see the preview.";
-"No image from the camera. Trying again…" = "No image from the camera. Trying again…";
-"Histogram" = "Histogram";
-"Too dark" = "Too dark";
-"Burnt" = "Burnt";
-"Auto" = "Auto";
-"Use this look as the Auto target" = "Use this look as the Auto target";
-"Auto then keeps your face as bright and as warm as it is now." = "Auto then keeps your face as bright and as warm as it is now.";
-"Target saved. Choose Auto in the list to use it." = "Target saved. Choose Auto in the list to use it.";
-"No face in the image. Face the camera, then try again." = "No face in the image. Face the camera, then try again.";
-"Measuring your face…" = "Measuring your face…";
-"Auto adjusts exposure, brightness and white balance to keep your target. Choose a preset to change settings." = "Auto adjusts exposure, brightness and white balance to keep your target. Choose a preset to change settings.";
-"Shadows" = "Shadows";
-"Highlights" = "Highlights";
+"Refocus" = "Refocus";
+"Auto adjusts light and white balance. Click Auto to take over again." = "Auto adjusts light and white balance. Click Auto to take over again.";
+
+/* Shadows and highlights trial */
 "Trial: only visible in this preview." = "Trial: only visible in this preview.";
 "Reset" = "Reset";
+"Shadows" = "Shadows";
+"Highlights" = "Highlights";

@@ -1,54 +1,83 @@
-"Desk" = "Bureau jour";
-"Presets file was unreadable; a backup was kept." = "Le fichier des presets était illisible ; une copie a été gardée.";
-"Focus set: %lld" = "Point fait : %lld";
+/* Header and its menu */
+"Facet options" = "Options de Facet";
+"Light appearance" = "Mode clair";
+"Show all settings" = "Afficher tous les réglages";
+"Set the Auto target" = "Définir la cible Auto";
+"Auto then keeps your face as bright and as warm as it is now." = "Auto garde ensuite ton visage aussi lumineux et de la même teinte que maintenant.";
+"Try shadows and highlights" = "Essai des ombres et hautes lumières";
+"Launch at login" = "Lancer à l’ouverture de session";
+"Quit Facet" = "Quitter Facet";
+
+/* Preview */
+"Connect the Opal C1 to see the preview." = "Branche la C1 pour voir l’aperçu.";
+"Allow Facet in System Settings › Privacy & Security › Camera." = "Autorise Facet dans Réglages Système › Confidentialité et sécurité › Caméra.";
+"No image. Trying again…" = "Aucune image. Nouvelle tentative…";
+"Histogram" = "Histogramme";
+"Enlarge or reduce the histogram" = "Agrandir ou réduire l’histogramme";
+"Too dark" = "Trop sombre";
+"Burnt" = "Brûlé";
+
+/* Camera alerts and messages */
+"Quit Opal Composer to use Facet." = "Quitte Opal Composer pour utiliser Facet.";
+"The C1 refused a setting." = "Réglage refusé par la C1.";
+"The C1 is not responding." = "La C1 ne répond pas.";
+"Reapply" = "Réappliquer";
+"Refocusing…" = "Mise au point…";
+"Measuring your face…" = "Mesure du visage…";
+"Dismiss" = "Fermer";
+"Focus set: %lld" = "Point fait : %lld";
+"Refocus failed." = "Échec de la mise au point.";
+"Not enough detail to focus. Add light or face the camera, then try again." = "Pas assez de détails pour faire le point. Ajoute de la lumière ou place-toi face à la caméra, puis réessaie.";
 "Camera busy, try again outside a call." = "Caméra occupée, réessaie hors appel.";
 "Camera access denied. Allow Facet in System Settings › Privacy & Security › Camera." = "Accès caméra refusé. Autorise Facet dans Réglages Système › Confidentialité et sécurité › Caméra.";
-"Refocus failed." = "Échec de la mise au point.";
-"Could not change the login item." = "Impossible de modifier l'ouverture à la connexion.";
-"Could not save presets." = "Impossible d'enregistrer les presets.";
-"Name cannot be empty." = "Le nom ne peut pas être vide.";
-"A preset with this name already exists." = "Un preset porte déjà ce nom.";
-"Preset not found." = "Preset introuvable.";
-"The last preset cannot be deleted." = "Le dernier preset ne peut pas être supprimé.";
-"Launch at login" = "Lancer à l'ouverture de session";
-"Quit Facet" = "Quitter Facet";
+"No face in the image. Face the camera, then try again." = "Aucun visage dans l’image. Place-toi face à la caméra, puis réessaie.";
+"Target saved. Choose Auto to use it." = "Cible enregistrée. Choisis Auto pour l’utiliser.";
+"Could not change the login item." = "Impossible de modifier l’ouverture à la connexion.";
+
+/* Presets */
+"Desk" = "Bureau jour";
+"Auto" = "Auto";
+"Create the Auto target" = "Créer la cible Auto";
+"Auto target" = "Cible Auto";
 "Unsaved changes" = "Modifications non enregistrées";
-"Save to “%@”" = "Enregistrer dans « %@ »";
-"New…" = "Nouveau…";
+"Save current settings" = "Sauver les réglages actuels";
+"New preset…" = "Nouveau profil…";
 "Rename…" = "Renommer…";
+"Delete…" = "Supprimer…";
+"Preset name" = "Nom du profil";
+"Create" = "Créer";
+"Rename" = "Renommer";
+"Delete “%@”?" = "Supprimer « %@ » ?";
 "Delete" = "Supprimer";
-"Opal C1 not connected" = "Opal C1 non connectée";
-"Opal C1: %@" = "Opal C1 : %@";
-"Some settings did not stick. Choose the preset again." = "Certains réglages n'ont pas tenu. Choisis à nouveau le preset.";
-"Opal Composer is running and overrides these settings. Quit it to use Facet." = "Opal Composer est ouvert et écrase ces réglages. Quitte-le pour utiliser Facet.";
-"Refocusing…" = "Mise au point…";
-"Refocus" = "Refaire le point";
+"Save" = "Sauver";
+"Cancel" = "Annuler";
+"Go back to your preset" = "Reprendre le profil manuel";
+"Keep the image close to the Auto target" = "Ajuster l’image à la cible Auto";
+"Presets file was unreadable; a backup was kept." = "Le fichier des profils était illisible. Une copie a été gardée.";
+"Could not save presets." = "Impossible d’enregistrer les profils.";
+"Name cannot be empty." = "Le nom ne peut pas être vide.";
+"A preset with this name already exists." = "Un profil porte déjà ce nom.";
+"Preset not found." = "Profil introuvable.";
+"The last preset cannot be deleted." = "Le dernier profil ne peut pas être supprimé.";
+
+/* Settings */
+"All settings" = "Tous les réglages";
+"Back to one setting" = "Revenir à un seul réglage";
+"Drag to adjust. Hold Shift for fine steps, or use the arrow keys." = "Fais glisser pour régler. Maintiens Majuscule pour un réglage fin, ou utilise les flèches.";
 "Exposure" = "Exposition";
 "Brightness" = "Luminosité";
 "Contrast" = "Contraste";
+"Temperature" = "Température";
 "Saturation" = "Saturation";
 "Sharpness" = "Netteté";
-"White balance" = "Balance des blancs";
 "Focus" = "Mise au point";
-"Preset name" = "Nom du preset";
-"OK" = "OK";
-"Cancel" = "Annuler";
-"Not enough detail to focus. Add light or face the camera, then try again." = "Pas assez de détails pour faire le point. Ajoute de la lumière ou place-toi face à la caméra, puis réessaie.";
-"Dismiss" = "Fermer";
+"Position" = "Position";
 "Autofocus" = "Autofocus";
-"Connect the Opal C1 to see the preview." = "Branche l'Opal C1 pour voir l'aperçu.";
-"No image from the camera. Trying again…" = "Aucune image de la caméra. Nouvel essai en cours…";
-"Histogram" = "Histogramme";
-"Too dark" = "Trop sombre";
-"Burnt" = "Brûlé";
-"Auto" = "Auto";
-"Use this look as the Auto target" = "Prendre ce rendu comme cible";
-"Auto then keeps your face as bright and as warm as it is now." = "Auto garde ensuite ton visage aussi lumineux et de la même teinte que maintenant.";
-"Target saved. Choose Auto in the list to use it." = "Cible enregistrée. Choisis Auto dans la liste pour l'utiliser.";
-"No face in the image. Face the camera, then try again." = "Aucun visage dans l'image. Place-toi face à la caméra, puis réessaie.";
-"Measuring your face…" = "Mesure de ton visage…";
-"Auto adjusts exposure, brightness and white balance to keep your target. Choose a preset to change settings." = "Auto ajuste l'exposition, la luminosité et la balance des blancs pour garder ta cible. Choisis un preset pour modifier les réglages.";
+"Refocus" = "Refaire le point";
+"Auto adjusts light and white balance. Click Auto to take over again." = "Auto ajuste la lumière et la balance des blancs. Clique sur Auto pour reprendre la main.";
+
+/* Shadows and highlights trial */
+"Trial: only visible in this preview." = "Essai : visible seulement dans cet aperçu.";
+"Reset" = "Réinitialiser";
 "Shadows" = "Ombres";
 "Highlights" = "Hautes lumières";
-"Trial: only visible in this preview." = "Essai : visible seulement dans cet aperçu.";
-"Reset" = "Réinitialiser";

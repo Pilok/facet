@@ -6,148 +6,204 @@ import SwiftUI
 
 /// Live image and histogram, or the reason there is none.
 struct PreviewSection: View {
+    private static let imageHeight = 198.0
     @ObservedObject var preview: PreviewModel
+    let layout: MenuLayout
     let connected: Bool
+    @Environment(\.paint) private var paint
 
     var body: some View {
-        VStack(spacing: 6) {
-            ZStack {
-                Color.black
-                if connected && preview.state == .live {
-                    PreviewLayerView(grabber: preview.grabber, toned: !preview.tone.isNeutral)
-                } else {
-                    placeholder
+        if connected {
+            VStack(spacing: 0) {
+                ZStack {
+                    Color.black
+                    if preview.state == .live {
+                        PreviewLayerView(grabber: preview.grabber, toned: !preview.tone.isNeutral)
+                    } else {
+                        placeholder
+                    }
                 }
+                // A fixed height: the menu bar window sizes itself from ideal heights.
+                .frame(width: MenuMetrics.imageWidth, height: Self.imageHeight)
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                if hasHistogram { HistogramButton(histogram: preview.histogram, layout: layout) }
             }
-            // A fixed height: the menu bar window sizes itself from ideal heights.
-            .frame(height: 164)
-            .clipShape(RoundedRectangle(cornerRadius: 6))
-            if connected {
-                HistogramView(histogram: preview.histogram)
-                ToneSliders(preview: preview).disabled(preview.state != .live)
-            }
+        } else {
+            message("Connect the Opal C1 to see the preview.", icon: "video.slash", color: paint.signal).padding(.vertical, 24)
+        }
+    }
+
+    /// Kept while the camera starts, without figures: the menu must not grow each time it opens.
+    private var hasHistogram: Bool {
+        switch preview.state {
+        case .off, .starting, .live: true
+        case .denied, .busy: false
         }
     }
 
     @ViewBuilder
     private var placeholder: some View {
-        if !connected {
-            message("Connect the Opal C1 to see the preview.", icon: "video.slash")
-        } else {
-            switch preview.state {
-            case .denied: message("Camera access denied. Allow Facet in System Settings › Privacy & Security › Camera.", icon: "lock")
-            case .busy: message("No image from the camera. Trying again…", icon: "exclamationmark.triangle")
-            case .off, .starting, .live: ProgressView().controlSize(.small).colorScheme(.dark)
-            }
+        // Always the light coral: the image is black in both looks.
+        let signal = Paint(light: false).signal
+        switch preview.state {
+        case .denied: message("Allow Facet in System Settings › Privacy & Security › Camera.", icon: "lock", color: signal)
+        case .busy: message("No image. Trying again…", icon: "video.slash", color: signal)
+        case .off, .starting, .live: ProgressView().controlSize(.small).colorScheme(.dark)
         }
     }
 
-    private func message(_ text: LocalizedStringKey, icon: String) -> some View {
-        VStack(spacing: 8) {
-            Image(systemName: icon).font(.title2)
-            Text(text).font(.caption).multilineTextAlignment(.center)
+    private func message(_ text: LocalizedStringKey, icon: String, color: Color) -> some View {
+        VStack(spacing: 10) {
+            Image(systemName: icon).font(.title2).accessibilityHidden(true)
+            Text(text).multilineTextAlignment(.center)
         }
-        .foregroundStyle(.white.opacity(0.85))
-        .padding(12)
+        .foregroundStyle(color)
+        .padding(.horizontal, 20)
     }
 }
 
-/// Prototype of settings the camera does not have: they change the preview, not what other apps receive.
-private struct ToneSliders: View {
-    @ObservedObject var preview: PreviewModel
+// MARK: Histogram
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            row("Shadows", value: preview.tone.shadows) { Tone(shadows: $0, highlights: preview.tone.highlights) }
-            row("Highlights", value: preview.tone.highlights) { Tone(shadows: preview.tone.shadows, highlights: $0) }
-            HStack {
-                Text("Trial: only visible in this preview.").font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Button("Reset") { preview.tone = Tone() }.controlSize(.small).disabled(preview.tone.isNeutral)
-            }
-        }
-        .padding(.top, 4)
-    }
-
-    private func row(_ title: LocalizedStringKey, value: Int, tone: @escaping (Int) -> Tone) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(title)
-                Spacer()
-                Text(value == 0 ? "0" : String(format: "%+d", value)).monospacedDigit().foregroundStyle(.secondary)
-            }
-            Slider(value: Binding(get: { Double(value) }, set: { preview.tone = tone(Int($0.rounded())) }),
-                   in: Double(Tone.range.lowerBound)...Double(Tone.range.upperBound))
-                .controlSize(.small)
-                .accessibilityLabel(Text(title))
-        }
-    }
-}
-
-/// Dark on the left, bright on the right. Red, green and blue areas under a luma line. The two
-/// ends where detail is lost are marked, and fill up with the share of the image that fell there.
-struct HistogramView: View {
+/// Dark on the left, bright on the right, with the shares of the image that lose detail at each end.
+/// A click makes it larger.
+struct HistogramButton: View {
     /// Below this share, a dark corner or a lamp is no reason to change the settings.
-    private static let alertShare = 0.01
+    nonisolated static let alertShare = 0.01
     /// Share of the image that fills a marker to the top.
-    private static let fullShare = 0.1
+    nonisolated static let fullShare = 0.1
     let histogram: ImageHistogram?
+    let layout: MenuLayout
+    @Environment(\.paint) private var paint
 
     var body: some View {
-        VStack(spacing: 3) {
-            Canvas { context, size in
-                let crushed = ImageHistogram.crushedLevels, burnt = ImageHistogram.burntLevels
-                let ends = [
-                    (CGRect(x: 0, y: 0, width: size.width * (crushed.upperBound + 1) / 256, height: size.height), histogram?.crushedShare ?? 0),
-                    (CGRect(x: size.width * burnt.lowerBound / 256, y: 0, width: size.width * (256 - burnt.lowerBound) / 256, height: size.height), histogram?.burntShare ?? 0),
-                ]
-                for (end, _) in ends { context.fill(Path(end), with: .color(.primary.opacity(0.1))) }
-                if let histogram, histogram.displayPeak > 0 {
-                    let peak = Double(histogram.displayPeak)
-                    for (bins, color) in [(histogram.red, Color.red), (histogram.green, .green), (histogram.blue, .blue)] {
-                        var area = Self.line(bins, peak: peak, in: size)
-                        area.addLine(to: CGPoint(x: size.width, y: size.height))
-                        area.addLine(to: CGPoint(x: 0, y: size.height))
-                        area.closeSubpath()
-                        context.fill(area, with: .color(color.opacity(0.35)))
-                    }
-                    context.stroke(Self.line(histogram.luma, peak: peak, in: size), with: .color(.primary), lineWidth: 1)
-                }
-                for (end, share) in ends where share >= Self.alertShare {
-                    let height = size.height * max(0.15, min(1, share / Self.fullShare))
-                    context.fill(Path(CGRect(x: end.minX, y: size.height - height, width: end.width, height: height)), with: .color(.orange))
-                }
-            }
-            .frame(height: 54)
-            .background(Color.primary.opacity(0.06))
-            .clipShape(RoundedRectangle(cornerRadius: 4))
-            .accessibilityLabel(Text("Histogram"))
-            HStack {
-                end("Too dark", share: histogram?.crushedShare)
-                Spacer()
-                end("Burnt", share: histogram?.burntShare)
-            }
-            .font(.caption)
+        Button { layout.toggleGraph() } label: {
+            ExpandingGraph(travel: layout.graph, wave: Wave(histogram: histogram), captions: captions)
+                .inset()
+                .padding(.vertical, 12)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Histogram"))
+        .accessibilityValue(Text("Too dark") + Text(verbatim: " \(Self.text(histogram?.crushedShare)), ") + Text("Burnt") + Text(verbatim: " \(Self.text(histogram?.burntShare))"))
+        .help(Text("Enlarge or reduce the histogram"))
+    }
+
+    private var captions: some View {
+        HStack(spacing: 8) {
+            end("Too dark", share: histogram?.crushedShare, alignment: .leading)
+            Spacer(minLength: 0)
+            end("Burnt", share: histogram?.burntShare, alignment: .trailing)
         }
     }
 
-    private func end(_ name: LocalizedStringKey, share: Double?) -> some View {
-        let alert = (share ?? 0) >= Self.alertShare
-        return HStack(spacing: 3) {
-            if alert { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
-            Text(name)
-            Text(share.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "-").monospacedDigit()
+    private func end(_ name: LocalizedStringKey, share: Double?, alignment: HorizontalAlignment) -> some View {
+        let alert = Self.isAlert(share)
+        return VStack(alignment: alignment, spacing: 2) {
+            HStack(spacing: 3) {
+                if alert { Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11)) }
+                Text(verbatim: Self.text(share)).font(.system(size: 14, weight: .medium)).monospacedDigit().lineLimit(1).fixedSize()
+            }
+            Text(name).font(.system(size: 12.5, weight: .medium)).lineLimit(1).fixedSize()
+                .foregroundStyle(alert ? paint.signal : paint.fog)
         }
-        .foregroundStyle(alert ? .primary : .secondary)
-        .accessibilityElement(children: .combine)
+        .foregroundStyle(alert ? paint.signal : paint.ink)
+        .frame(width: 83, alignment: Alignment(horizontal: alignment, vertical: .center))
     }
 
+    /// On the exact share: 0.99 % is shown as 1.0 % and stays quiet.
+    nonisolated static func isAlert(_ share: Double?) -> Bool { (share ?? 0) >= alertShare }
+
+    nonisolated static func text(_ share: Double?) -> String {
+        share.map { $0.formatted(.percent.precision(.fractionLength(1))) } ?? "-"
+    }
+
+    /// Height of a marker, as a part of the graph's.
+    nonisolated static func fill(_ share: Double) -> Double { max(0.15, min(1, share / fullShare)) }
+}
+
+/// Red, green and blue areas under a luma line, drawn again at each size. Nothing without a measure.
+private struct Wave: View {
+    private static let red = Color(red: 0.98, green: 0.29, blue: 0.44)
+    private static let green = Color(red: 0.03, green: 0.73, blue: 0.59)
+    private static let blue = Color(red: 0.25, green: 0.44, blue: 1)
+    let histogram: ImageHistogram?
+    @Environment(\.paint) private var paint
+
+    var body: some View {
+        Canvas { context, size in
+            guard let histogram else { return }
+            let peak = Double(max(1, histogram.displayPeak))
+            for (bins, color) in [(histogram.red, Self.red), (histogram.green, Self.green), (histogram.blue, Self.blue)] {
+                var path = Self.line(bins, peak: peak, in: size)
+                context.stroke(path, with: .color(color.opacity(0.8)), lineWidth: 0.9)
+                path.addLine(to: CGPoint(x: size.width, y: size.height))
+                path.addLine(to: CGPoint(x: 0, y: size.height))
+                path.closeSubpath()
+                context.fill(path, with: .linearGradient(Gradient(colors: [color.opacity(0.44), color.opacity(0.03)]),
+                                                         startPoint: .zero, endPoint: CGPoint(x: 0, y: size.height)))
+            }
+            context.stroke(Self.line(histogram.luma, peak: peak, in: size), with: .color(paint.ink.opacity(0.75)), lineWidth: 1)
+            for (x, share) in [(0, histogram.crushedShare), (size.width - 4, histogram.burntShare)] where HistogramButton.isAlert(share) {
+                let height = size.height * HistogramButton.fill(share)
+                context.fill(Path(roundedRect: CGRect(x: x, y: size.height - height, width: 4, height: height), cornerRadius: 2),
+                             with: .color(paint.signal))
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    /// Square roots, so that small tones stay visible next to a tall one.
     private static func line(_ bins: [Int], peak: Double, in size: CGSize) -> Path {
         Path { path in
             path.addLines(bins.enumerated().map { index, count in
                 CGPoint(x: size.width * Double(index) / Double(bins.count - 1),
-                        y: size.height * (1 - min(1, Double(count) / peak)))
+                        y: size.height - 1 - min(1, (Double(count) / peak).squareRoot() * 0.94) * (size.height - 2))
             })
+        }
+    }
+}
+
+// MARK: Trial
+
+/// Prototype of settings the camera does not have: they change the preview, not what other apps receive.
+/// Once closed, a correction still in place stays announced.
+struct ToneSection: View {
+    @ObservedObject var preview: PreviewModel
+    let isOpen: Bool
+    @Environment(\.paint) private var paint
+
+    var body: some View {
+        if isOpen || !preview.tone.isNeutral {
+            VStack(alignment: .leading, spacing: 8) {
+                Rule()
+                HStack {
+                    Text("Trial: only visible in this preview.").font(.system(size: 13)).foregroundStyle(paint.fog)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button("Reset") { preview.tone = Tone() }.buttonStyle(ActionStyle(role: .secondary)).disabled(preview.tone.isNeutral)
+                }
+                if isOpen {
+                    Group {
+                        row("Shadows", value: preview.tone.shadows) { Tone(shadows: $0, highlights: preview.tone.highlights) }
+                        row("Highlights", value: preview.tone.highlights) { Tone(shadows: preview.tone.shadows, highlights: $0) }
+                    }
+                    .disabled(preview.state != .live)
+                }
+            }
+            .padding(.top, 8)
+        }
+    }
+
+    private func row(_ title: LocalizedStringKey, value: Int, tone: @escaping (Int) -> Tone) -> some View {
+        HStack(spacing: 8) {
+            Text(title).font(.system(size: 13)).fixedSize().frame(width: 114, alignment: .leading)
+            // No `step`: it draws one tick per value.
+            Slider(value: Binding(get: { Double(value) }, set: { preview.tone = tone(Int($0.rounded())) }),
+                   in: Double(Tone.range.lowerBound)...Double(Tone.range.upperBound))
+                .controlSize(.small)
+                .accessibilityLabel(Text(title))
+            Text(verbatim: (value < 0 ? "−" : value > 0 ? "+" : "") + String(abs(value))).font(.system(size: 13, weight: .medium)).monospacedDigit()
+                .foregroundStyle(paint.value).frame(width: 56, alignment: .trailing)
         }
     }
 }
@@ -202,67 +258,6 @@ private struct PreviewLayerView: NSViewRepresentable {
             CATransaction.setDisableActions(true)
             change()
             CATransaction.commit()
-        }
-    }
-}
-
-/// Reports whether the window holding this view is on screen, and keeps it as tall as the menu. `onAppear` and `onDisappear`
-/// follow the life of the view, which a menu bar window may keep between two openings.
-struct WindowVisibility: NSViewRepresentable {
-    let onChange: @MainActor (Bool) -> Void
-
-    func makeNSView(context: Context) -> NSView { Probe(onChange: onChange) }
-    func updateNSView(_ view: NSView, context: Context) {}
-
-    private final class Probe: NSView {
-        private static let tolerance: CGFloat = 12
-        private let onChange: @MainActor (Bool) -> Void
-        private var observer: NSObjectProtocol?
-
-        init(onChange: @escaping @MainActor (Bool) -> Void) {
-            self.onChange = onChange
-            super.init(frame: .zero)
-        }
-
-        required init?(coder: NSCoder) { fatalError("not used") }
-
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            if let observer { NotificationCenter.default.removeObserver(observer) }
-            observer = nil
-            if let window {
-                observer = NotificationCenter.default.addObserver(
-                    forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
-                ) { [weak self] _ in MainActor.assumeIsolated { self?.report() } }
-            }
-            report()
-        }
-
-        private func report() {
-            onChange(window?.occlusionState.contains(.visible) ?? false)
-            fitWindow()
-        }
-
-        override func layout() {
-            super.layout()
-            fitWindow()
-        }
-
-        /// The menu bar window grows with its content but does not shrink with it, as when the
-        /// camera is unplugged: the menu then floats in the middle of an empty panel. This view
-        /// is the menu's background, so it has the menu's height. Once shrunk here, the window also
-        /// has to grow here: SwiftUI may still believe it is tall enough.
-        private func fitWindow() {
-            // Later: a window must not be resized during its own layout.
-            DispatchQueue.main.async { [weak self] in
-                guard let self, let window = self.window, self.bounds.height > 0 else { return }
-                let spare = window.frame.height - self.bounds.height
-                guard abs(spare) > Self.tolerance else { return }
-                var frame = window.frame
-                frame.origin.y += spare
-                frame.size.height -= spare
-                window.setFrame(frame, display: true)
-            }
         }
     }
 }

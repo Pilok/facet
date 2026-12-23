@@ -4,6 +4,44 @@ import AVFoundation
 import FacetCore
 import Foundation
 
+/// What the camera that is not there does, set by the scenario.
+public final class FakeCamera: @unchecked Sendable {
+    public enum Video: Sendable { case live, starting, denied, busy }
+    public enum Scene: Sendable { case room, window, backlight }
+    public struct Setup: Sendable {
+        public var video: Video, scene: Scene, hasFace: Bool
+        /// Writes to these are lost, as when the C1 ignores one.
+        public var refused: Set<ControlID>
+        /// Plugged in, but nobody answers.
+        public var isSilent = false
+        public init(video: Video = .live, scene: Scene = .window, hasFace: Bool = true, refused: Set<ControlID> = []) {
+            self.video = video
+            self.scene = scene
+            self.hasFace = hasFace
+            self.refused = refused
+        }
+    }
+
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var current = Setup()
+    nonisolated(unsafe) private static var values: [ControlID: Int] = [:]
+    nonisolated(unsafe) private static var count = 0
+
+    public static var setup: Setup {
+        get { lock.withLock { current } }
+        set { lock.withLock { current = newValue } }
+    }
+    public static var writes: Int { lock.withLock { count } }
+
+    static func read(_ spec: ControlSpec) -> Int { lock.withLock { values[spec.id] ?? spec.seed } }
+    static func write(_ spec: ControlSpec, _ value: Int) {
+        lock.withLock {
+            count += 1
+            if !current.refused.contains(spec.id) { values[spec.id] = value }
+        }
+    }
+}
+
 public enum RefocusError: Error, Equatable { case cameraBusy, permissionDenied, disconnected }
 
 public enum CameraActivity {
@@ -21,11 +59,12 @@ public enum CameraActivity {
 }
 
 public final class IOKitUVCDevice: UVCDevice, @unchecked Sendable {
-    private static let lock = NSLock()
-    nonisolated(unsafe) private static var values: [ControlID: Int] = [:]
-    public static func open(profile: DeviceProfile) throws -> IOKitUVCDevice { IOKitUVCDevice() }
-    public func read(_ spec: ControlSpec) throws -> Int { Self.lock.withLock { Self.values[spec.id] ?? spec.seed } }
-    public func write(_ spec: ControlSpec, value: Int) throws { Self.lock.withLock { Self.values[spec.id] = value } }
+    public static func open(profile: DeviceProfile) throws -> IOKitUVCDevice {
+        if FakeCamera.setup.isSilent { throw UVCError.disconnected }
+        return IOKitUVCDevice()
+    }
+    public func read(_ spec: ControlSpec) throws -> Int { FakeCamera.read(spec) }
+    public func write(_ spec: ControlSpec, value: Int) throws { FakeCamera.write(spec, value) }
 }
 
 public final class FrameGrabber: @unchecked Sendable {
@@ -33,23 +72,29 @@ public final class FrameGrabber: @unchecked Sendable {
     nonisolated(unsafe) private static var frames = 0
     private let lease = CameraLease(open: {}, close: {})
     public init(deviceName: String) {}
-    public func authorize() async throws {}
+    public func authorize() async throws { if FakeCamera.setup.video == .denied { throw RefocusError.permissionDenied } }
     public var frameCount: Int { Self.lock.withLock { Self.frames += 1; return Self.frames } }
     public var idleTime: Duration? { get async { await lease.idleTime } }
-    public func start() async throws { try await lease.acquire() }
+    public func start() async throws {
+        while FakeCamera.setup.video == .starting { try? await Task.sleep(for: .milliseconds(50)) }
+        if FakeCamera.setup.video == .busy { throw RefocusError.cameraBusy }
+        try await lease.acquire()
+    }
     public func stop() async { await lease.release() }
     public func nextFrame() async throws -> GrayImage { GrayImage(width: 1, height: 1, pixels: [0]) }
-    public func faceLook() async throws -> Look? { Look(luma: 121, warmth: 0.07) }
+    public func faceLook() async throws -> Look? { FakeCamera.setup.hasFace ? Look(luma: 121, warmth: 0.07) : nil }
     public func setTone(_ tone: Tone) {}
 
-    /// Mid tones, plus a burnt window: one end of the histogram is lit, the other is not.
+    /// Mid tones. A window burns 4 % of the image; against the light, 12 % is lost in black as well.
     public var histogram: ImageHistogram? {
         var histogram = ImageHistogram()
         for i in 0..<6000 {
             let t = Double(i) / 6000
             histogram.add(y: UInt8(60 + 130 * t * t + 30 * sin(t * 9)), cb: UInt8(118 + 8 * sin(t * 5)), cr: UInt8(136 + 9 * cos(t * 7)))
         }
-        for _ in 0..<250 { histogram.add(y: 254, cb: 128, cr: 128) }
+        let scene = FakeCamera.setup.scene
+        if scene != .room { for _ in 0..<250 { histogram.add(y: 254, cb: 128, cr: 128) } }
+        if scene == .backlight { for _ in 0..<850 { histogram.add(y: 4, cb: 128, cr: 128) } }
         return histogram
     }
 

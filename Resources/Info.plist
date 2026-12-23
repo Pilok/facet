@@ -10,6 +10,8 @@
 	<string>Facet</string>
 	<key>CFBundleExecutable</key>
 	<string>Facet</string>
+	<key>CFBundleIconFile</key>
+	<string>Facet</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

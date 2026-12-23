@@ -1,44 +1,187 @@
-// Draws the menu in its main states and writes one PNG per state.
+// Draws the menu in each of its states, one PNG per state, and checks what the states promise.
 import AppKit
+import FacetCore
 import FacetHardware
 import SwiftUI
 
 MainActor.assumeIsolated {
     let folder = URL(fileURLWithPath: CommandLine.arguments[1])
-    let dark = CommandLine.arguments[2] == "dark"
+    let light = CommandLine.arguments[2] == "light"
+    // The states are shared out between several processes: "1/3" draws every third one, from the second.
+    let share = CommandLine.arguments[3].split(separator: "/").map { Int($0)! }
+    let only = ProcessInfo.processInfo.environment["ONLY"]
+    var rank = -1
+    let file = PresetStore.defaultFileURL(), sample = try! Data(contentsOf: file)
     NSApplication.shared.setActivationPolicy(.accessory)
-    let model = AppModel()
+    var failures = 0
 
     @MainActor func wait(_ seconds: Double) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
 
-    @MainActor func shot(_ name: String) {
+    @MainActor func check(_ promise: String, _ kept: Bool) {
+        if light { return }  // Once is enough.
+        print("\(kept ? "ok  " : "FAIL")  \(promise)")
+        if !kept { failures += 1 }
+    }
+
+    /// A menu of its own for each state, from the same presets.
+    @MainActor final class Stage {
+        let model: AppModel
+        let layout = MenuLayout()
+        init(_ sample: Data, at file: URL, setup: FakeCamera.Setup, connected: Bool) {
+            try! sample.write(to: file)
+            FakeCamera.setup = setup
+            model = AppModel()
+            model.menuVisibilityChanged(true)
+            if connected { DeviceMonitor.current!.onChange(true) }
+        }
+    }
+
+    @MainActor func shot(_ name: String, _ stage: Stage, settle: Double = 0.35) {
         // Far outside every screen: nothing appears while it runs.
-        let view = NSHostingView(rootView: MenuView().environmentObject(model).background(Color(nsColor: .windowBackgroundColor)))
-        let window = NSWindow(contentRect: NSRect(x: -5000, y: -5000, width: 320, height: 900), styleMask: .borderless, backing: .buffered, defer: false)
-        window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        let view = NSHostingView(rootView: MenuView(layout: stage.layout).environmentObject(stage.model))
+        let window = NSWindow(contentRect: NSRect(x: -5000, y: -5000, width: 380, height: 900), styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
         window.contentView = view
         window.setContentSize(view.fittingSize)
         window.orderBack(nil)
-        model.menuVisibilityChanged(true)
-        wait(0.8)
+        stage.model.menuVisibilityChanged(true)
+        wait(settle)
+        window.setContentSize(view.fittingSize)
+        view.layoutSubtreeIfNeeded()
         let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
         view.cacheDisplay(in: view.bounds, to: image)
-        let file = folder.appendingPathComponent("\(name)-\(dark ? "dark" : "light").png")
+        let file = folder.appendingPathComponent("\(name)-\(light ? "light" : "dark").png")
         try! image.representation(using: .png, properties: [:])!.write(to: file)
-        print("\(file.lastPathComponent)  \(Int(view.bounds.width)) x \(Int(view.bounds.height)) pt")
-        window.orderOut(nil)
+        print("\(file.lastPathComponent)  \(Int(view.bounds.width)) x \(String(format: "%g", view.bounds.height)) pt")
+        window.close()
     }
 
-    DeviceMonitor.current!.onChange(true)
-    wait(1)
-    shot("connected")
-    model.set(.brightness, raw: 150)
-    model.setAutofocus(false)
-    shot("edited-fixed-focus")
-    model.selectAuto()
-    shot("auto")
-    model.select("Day")
-    DeviceMonitor.current!.onChange(false)
-    shot("disconnected")
-    exit(0)
+    @MainActor func state(_ name: String, setup: FakeCamera.Setup = .init(), connected: Bool = true, presets: Data? = nil,
+                          settle: Double = 0.35, _ prepare: (Stage) -> Void = { _ in }) {
+        if let only, !name.contains(only) { return }
+        rank += 1
+        guard rank % share[1] == share[0] else { return }
+        let stage = Stage(presets ?? sample, at: file, setup: setup, connected: connected)
+        stage.layout.light = light
+        wait(0.15)
+        prepare(stage)
+        stage.layout.menuClosed()  // No wait for the moves.
+        shot(name, stage, settle: settle)
+        stage.model.menuVisibilityChanged(false)
+        wait(0.12)
+    }
+
+    // The four arrangements.
+    state("compact")
+    state("histogram") { $0.layout.toggleGraph() }
+    state("list") { $0.layout.toggleList() }
+    state("list-histogram") { stage in
+        let before = FakeCamera.writes
+        stage.layout.toggleList(); stage.layout.toggleGraph()
+        for control in ControlID.allCases { stage.layout.selected = control }
+        stage.layout.selected = .exposure
+        stage.layout.showsTone = true; stage.layout.showsTone = false
+        stage.layout.light.toggle(); stage.layout.light.toggle()
+        wait(0.3)
+        check("changing what the menu shows writes nothing to the camera", FakeCamera.writes == before && !stage.model.isDirty)
+    }
+
+    // Focus and changes.
+    state("focus-auto") { $0.layout.selected = .focus }
+    state("focus-manual") { $0.layout.selected = .focus; $0.model.setAutofocus(false) }
+    state("list-manual-focus") { $0.layout.toggleList(); $0.model.setAutofocus(false) }
+    state("edited") { stage in
+        stage.layout.selected = .brightness
+        stage.model.set(.brightness, raw: 150)
+        check("a change is written to the camera", { wait(0.2); return FakeCamera.writes > 0 }() && stage.model.isDirty)
+        stage.model.select(stage.model.working.name)
+        check("Cancel gives the preset back", stage.model.value(.brightness) == 110 && !stage.model.isDirty)
+        stage.model.set(.brightness, raw: 150)
+        stage.model.saveToCurrent()
+        check("Save keeps the change", stage.model.library.preset(named: "Day")?.values[.brightness] == 150 && !stage.model.isDirty)
+        stage.model.set(.brightness, raw: 170)
+    }
+    state("refocusing", settle: 0.25) { $0.layout.selected = .focus; $0.model.setAutofocus(false); wait(0.5); $0.model.refocus() }
+
+    // Auto.
+    state("auto") { stage in
+        stage.model.selectAuto()
+        let before = stage.model.working
+        stage.model.set(.brightness, raw: 200)
+        check("Auto locks the settings", stage.model.working == before && !stage.model.canAdjust)
+    }
+    state("auto-list") { $0.model.selectAuto(); $0.layout.toggleList() }
+    let withoutTarget: Data = {
+        var json = try! JSONSerialization.jsonObject(with: sample) as! [String: Any]
+        json["auto"] = nil
+        return try! JSONSerialization.data(withJSONObject: json)
+    }()
+    state("no-target", presets: withoutTarget)
+    state("measuring", presets: withoutTarget, settle: 0.4) { wait(0.3); $0.model.captureAutoTarget() }
+    state("target-saved", presets: withoutTarget) { stage in
+        wait(0.3); stage.model.captureAutoTarget(); wait(2.2)
+        check("the target is kept", stage.model.hasAutoTarget && !stage.model.noticeIsError)
+    }
+    state("no-face", setup: .init(hasFace: false), presets: withoutTarget) { stage in
+        wait(0.3); stage.model.captureAutoTarget(); wait(2.2)
+        check("without a face there is no target", !stage.model.hasAutoTarget && stage.model.noticeIsError)
+    }
+
+    // Camera troubles.
+    state("refused", setup: .init(refused: [.contrast])) { stage in
+        stage.model.set(.brightness, raw: 150)
+        stage.model.set(.contrast, raw: 60)
+        stage.model.applyWorking(.presetChange); wait(0.8)
+        check("a refused setting raises the alert", stage.model.status.camera == .mismatch && stage.model.needsAttention)
+        FakeCamera.setup.refused = []
+        stage.model.applyWorking(.presetChange); wait(0.8)
+        check("Reapply clears it and keeps the changes", stage.model.status.camera == .ok && stage.model.isDirty && stage.model.value(.brightness) == 150)
+        FakeCamera.setup.refused = [.contrast]
+        stage.model.set(.contrast, raw: 70); stage.model.applyWorking(.presetChange); wait(0.8)
+    }
+    state("unreachable") { stage in
+        FakeCamera.setup.isSilent = true
+        DeviceMonitor.current!.onChange(true)
+        stage.model.applyWorking(.presetChange); wait(0.8)
+        check("a silent camera is announced", stage.model.isUnreachable)
+    }
+    state("composer") { stage in
+        wait(0.2); stage.model.status.composerBlocking()
+        check("Composer locks the settings", !stage.model.canAdjust)
+    }
+    state("denied", setup: .init(video: .denied))
+    state("no-image", setup: .init(video: .busy))
+    state("starting", setup: .init(video: .starting))
+    state("disconnected", connected: false)
+
+    // Presets.
+    state("new-preset") { $0.layout.ask(.new, name: "Studio") }
+    state("rename-refused") { stage in
+        stage.layout.ask(.rename, name: "Night")
+        check("a name in use is refused", !stage.model.rename(to: "Night") && stage.model.noticeIsError && stage.model.working.name == "Day")
+    }
+    state("delete") { $0.layout.ask(.delete) }
+    state("long-name") { stage in
+        check("a new preset is created", stage.model.newPreset(named: "Visioconférence du soir avec la lampe du bureau"))
+        stage.model.set(.exposure, raw: 12)
+    }
+    state("not-saved") { stage in
+        let home = file.deletingLastPathComponent().path
+        chmod(home, 0o500)
+        stage.model.set(.brightness, raw: 150)
+        stage.model.saveToCurrent()
+        chmod(home, 0o700)
+        check("a failed save keeps the change and says so", stage.model.isDirty && stage.model.noticeIsError)
+    }
+
+    // The rest.
+    state("room", setup: .init(scene: .room))
+    state("backlight", setup: .init(scene: .backlight))
+    state("backlight-histogram", setup: .init(scene: .backlight)) { $0.layout.toggleGraph() }
+    state("trial") { $0.layout.showsTone = true; $0.model.preview.tone = Tone(shadows: 30, highlights: -20) }
+    state("trial-folded") { $0.model.preview.tone = Tone(shadows: 30, highlights: -20) }
+    MenuMetrics.screenMargin = (NSScreen.main?.visibleFrame.height ?? 758) - 560
+    state("short-screen") { $0.layout.toggleList(); $0.layout.toggleGraph() }
+
+    exit(failures == 0 ? 0 : 1)
 }

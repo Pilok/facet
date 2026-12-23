@@ -122,14 +122,14 @@ struct PresetFooter: View {
     var body: some View {
         Group {
             if let prompt = layout.prompt, !model.isAuto {
-                PresetPrompt(layout: layout, prompt: prompt)
+                PresetPrompt(layout: layout, prompt: prompt).id(prompt)
             } else if model.isDirty {
                 VStack(spacing: 0) {
                     Rule().padding(.top, 5)
                     HStack {
                         Button("Cancel") { model.select(model.working.name) }.buttonStyle(ActionStyle(role: .secondary))
                         Spacer()
-                        // macOS ignores the shortcuts of a menu that has not been opened yet.
+                        // The shortcut has no effect when only the item of the preset menu carries it.
                         Button("Save") { model.saveToCurrent() }.buttonStyle(ActionStyle()).keyboardShortcut("s")
                     }
                     .padding(.top, 11).padding(.bottom, 5)

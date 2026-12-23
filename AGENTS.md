@@ -13,7 +13,7 @@ scripts/build-app.sh          # builds and signs dist/Facet.app
 
 `render-menu.sh` needs no camera and opens nothing on screen. Use it to look at every visual change, in `en` and in `fr`. Its limits: a flat colour instead of the video, and no window. `render-menu.sh all name` draws only the states whose name contains `name`.
 
-`measure-menu.sh` covers what the renders cannot show: run it after any change to a height, a movement, the root of the menu or its keyboard. It has its own bundle id and home folder, touches neither the camera nor the installed app, and works behind a locked screen. It opens the menu with a private AppKit selector, which must stay in `Tools/`. The real video and VoiceOver are checked in the installed app, by the user.
+`measure-menu.sh` covers what the renders cannot show: run it after any change to a height, a movement, the root of the menu or its keyboard. It has its own bundle id and home folder, touches neither the camera nor the installed app, and works behind a locked screen. It opens the menu with a private AppKit selector, which must stay in `Tools/`. The app must keep the SDK that `swift build` records (14.0): linked with a recent one, the menu draws about 30 images a second during a movement instead of 100. The real video and VoiceOver are checked in the installed app, by the user.
 
 ## Where things are
 
@@ -33,7 +33,7 @@ scripts/build-app.sh          # builds and signs dist/Facet.app
 
 - **`WindowVisibility` as the background of the whole menu.** It tells the app when the menu is open (the camera is only on then) and keeps the window as tall as its content, in the same image. macOS does not do it alone: without it, the whole menu shifts by up to 114 pt when a part closes, and by 25 pt when Cancel and Save appear during a drag.
 - **A fixed height for the preview, whole points for the root.** The window takes its size from ideal heights, and a video layer has none.
-- **Shortcuts on visible buttons.** macOS ignores the shortcut of an item in a menu that was never opened: Command-S sits on Save.
+- **Shortcuts on visible buttons.** carried only by an item of the preset menu, Command-S had no effect. It sits on Save.
 - **All the states**: camera connected or not, camera access denied, no image, preset edited (`isDirty`), autofocus on or off (off shows the position and Refocus), Auto (sliders show the values but are locked), measuring, refocusing, dismissable notice, mismatch, Opal Composer running.
 - **The disabled rules** (`isBusy`, `isAuto`, `connected`): they stop a slider from writing in the middle of another camera operation.
 - **Our own scale, not `Slider`**: it rounds and clamps before `model.set`, and does not jump when the thumb is caught.

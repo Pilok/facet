@@ -216,6 +216,14 @@ extension AppDelegate {
         await press("\u{1B}", code: 53)
         check("Escape cancels a deletion and leaves the menu open", layout.prompt == nil && model.library.presets.count == 2 && window != nil)
 
+        layout.ask(.delete)
+        await wait(300)
+        layout.ask(.rename, name: "Night")
+        await wait(300)
+        check("a name asked right after a deletion can be typed at once", window?.firstResponder is NSTextView)
+        layout.endPrompt()
+        await wait(300)
+
         DeviceMonitor.current!.onChange(false)
         await wait(700)
         check("without the camera the menu shrinks", height() == 214, "\(height()) pt")

@@ -27,11 +27,11 @@ struct PresetRow: View {
     private var presetMenu: some View {
         Menu {
             ForEach(model.library.presets, id: \.name) { preset in
-                choice(Text(preset.name), current: !model.isAuto && preset.name == model.working.name) { model.select(preset.name) }
+                choice(Text(preset.name), current: !model.isAuto && preset.name == model.working.name) { leave(for: preset.name) }
             }
             if model.hasAutoTarget {
                 Divider()
-                choice(Text("Auto"), current: model.isAuto) { chooseAuto() }
+                choice(Text("Auto"), current: model.isAuto) { leave(for: nil) }
             }
             if !model.isAuto {
                 Divider()
@@ -64,17 +64,17 @@ struct PresetRow: View {
         Toggle(isOn: Binding(get: { current }, set: { _ in layout.endPrompt(); action() })) { name }
     }
 
-    // MARK: Auto
-
-    /// Auto starts from the target's settings: unsaved changes would be lost.
-    private func chooseAuto() {
-        if model.isDirty { layout.ask(.leaveForAuto) } else { model.selectAuto() }
+    /// To a preset, or to Auto without a name. Both replace every setting: unsaved changes would be lost.
+    private func leave(for preset: String?) {
+        if model.isDirty { layout.ask(.leave(for: preset)) } else { model.use(preset) }
     }
+
+    // MARK: Auto
 
     private var autoButton: some View {
         Button {
             layout.endPrompt()
-            if model.isAuto { model.select(model.library.lastUsed) } else { chooseAuto() }
+            if model.isAuto { model.select(model.library.lastUsed) } else { leave(for: nil) }
         } label: {
             HStack(spacing: 5) {
                 Glyph(.auto).frame(width: 19, height: 19)
@@ -160,7 +160,7 @@ private struct PresetPrompt: View {
             switch prompt {
             case .delete:
                 Text("Delete “\(model.working.name)”?").foregroundStyle(paint.signal).lineLimit(2)
-            case .leaveForAuto:
+            case .leave:
                 Text("Save first?").foregroundStyle(paint.ink)
             case .new, .rename:
                 TextField("Preset name", text: $layout.name)
@@ -173,8 +173,8 @@ private struct PresetPrompt: View {
             Button("Cancel", action: cancel)
                 .buttonStyle(ActionStyle(role: .secondary))
                 .keyboardShortcut(.cancelAction)
-            if prompt == .leaveForAuto {
-                Button("No", action: startAuto).buttonStyle(ActionStyle(role: .secondary))
+            if case .leave(let preset) = prompt {
+                Button("No") { leave(for: preset) }.buttonStyle(ActionStyle(role: .secondary))
             }
             Button(action: confirm) { confirmLabel }
                 .buttonStyle(ActionStyle(role: prompt == .delete ? .destructive : .primary))
@@ -190,7 +190,7 @@ private struct PresetPrompt: View {
         case .new: Text("Create")
         case .rename: Text("Rename")
         case .delete: Text("Delete")
-        case .leaveForAuto: Text("Save")
+        case .leave: Text("Save")
         }
     }
 
@@ -200,15 +200,15 @@ private struct PresetPrompt: View {
         case .new: model.newPreset(named: layout.name)
         case .rename: model.rename(to: layout.name)
         case .delete: model.deleteCurrent()
-        case .leaveForAuto: model.saveToCurrent()
+        case .leave: model.saveToCurrent()
         }
         guard done else { wasRefused = true; return }
-        if prompt == .leaveForAuto { startAuto() } else { cancel() }
+        if case .leave(let preset) = prompt { leave(for: preset) } else { cancel() }
     }
 
-    private func startAuto() {
+    private func leave(for preset: String?) {
         cancel()
-        model.selectAuto()
+        model.use(preset)
     }
 
     private func cancel() {
@@ -219,5 +219,12 @@ private struct PresetPrompt: View {
     private func forgetRefusal() {
         if wasRefused { model.dismissNotice() }
         wasRefused = false
+    }
+}
+
+private extension AppModel {
+    /// Auto when there is no name.
+    func use(_ preset: String?) {
+        if let preset { select(preset) } else { selectAuto() }
     }
 }

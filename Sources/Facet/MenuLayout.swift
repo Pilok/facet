@@ -5,10 +5,10 @@ import SwiftUI
 /// reaches `AppModel`. Lives as long as the app, so the menu reopens as it was left.
 @MainActor
 final class MenuLayout: ObservableObject {
-    enum Prompt {
+    enum Prompt: Hashable {
         case new, rename, delete
-        /// Auto was chosen with unsaved changes.
-        case leaveForAuto
+        /// Another preset was chosen, or Auto when there is no name, with unsaved changes.
+        case leave(for: String?)
 
         var asksName: Bool { self == .new || self == .rename }
     }

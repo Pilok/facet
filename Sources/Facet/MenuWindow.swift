@@ -62,6 +62,10 @@ private struct CappedHeight: Layout {
 /// It also keeps the window as tall as the menu, from its top edge and in the same image. macOS alone
 /// leaves it too tall when the menu shrinks (apps built by SwiftPM) and too short when the menu grows
 /// during a drag; the menu is then centered in it, and everything shifts. See `scripts/measure-menu.sh`.
+///
+/// And it keeps the first click after a choice in a pull-down menu. In apps built by SwiftPM, a button added
+/// by that choice, such as an answer to "Save first?", ignored it. Asking the window what is under any point,
+/// once the pull-down menu is closed, is enough.
 struct WindowVisibility: NSViewRepresentable {
     let light: Bool
     let onRoom: @MainActor (Double) -> Void
@@ -77,7 +81,7 @@ struct WindowVisibility: NSViewRepresentable {
     private final class Probe: NSView {
         private let onRoom: @MainActor (Double) -> Void
         private let onChange: @MainActor (Bool) -> Void
-        private var observer: NSObjectProtocol?
+        private var observers: [NSObjectProtocol] = []
         private var isFitting = false
 
         var light: Bool { didSet { if light != oldValue { dress() } } }
@@ -93,12 +97,19 @@ struct WindowVisibility: NSViewRepresentable {
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            if let observer { NotificationCenter.default.removeObserver(observer) }
-            observer = nil
+            let center = NotificationCenter.default
+            observers.forEach(center.removeObserver)
+            observers = []
             if let window {
-                observer = NotificationCenter.default.addObserver(
-                    forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main
-                ) { [weak self] _ in MainActor.assumeIsolated { self?.report() } }
+                observers = [
+                    center.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main) { [weak self] _ in
+                        MainActor.assumeIsolated { self?.report() }
+                    },
+                    center.addObserver(forName: NSMenu.didEndTrackingNotification, object: nil, queue: .main) { [weak self] _ in
+                        // The default mode comes back once the pull-down menu is closed.
+                        RunLoop.main.perform(inModes: [.default]) { MainActor.assumeIsolated { _ = self?.window?.contentView?.hitTest(.zero) } }
+                    },
+                ]
             }
             dress()
             report()

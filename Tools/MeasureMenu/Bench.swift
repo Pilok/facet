@@ -32,6 +32,7 @@ extension AppDelegate {
     static let layout = MenuLayout()
     static var markers: [String: NSView] = [:]
     private static var failures = 0
+    private static var pullDown: NSMenu?
     private static var csv = "look,sequence,time_ms,window_height_pt,window_top_pt,content_height_pt,header_pt,image_top_pt,image_bottom_pt,preset_row_pt\n"
 
     private static var model: AppModel { AppDelegate.model! }
@@ -141,6 +142,29 @@ extension AppDelegate {
         await wait(450)
     }
 
+    /// Chooses in a pull-down menu, then closes it.
+    private static func choose(_ title: String, in button: (Double, Double)) async {
+        pullDown = nil
+        let opened = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { note in
+            nonisolated(unsafe) let object = note.object
+            MainActor.assumeIsolated { pullDown = pullDown ?? object as? NSMenu }
+        }
+        // An open menu holds everything but the timers of the common modes.
+        let clock = Timer(timeInterval: 0.2, repeats: true) { clock in
+            MainActor.assumeIsolated {
+                guard let open = pullDown else { return }
+                if let index = open.items.firstIndex(where: { $0.title == title }) { open.performActionForItem(at: index) }
+                open.cancelTrackingWithoutAnimation()
+            }
+            clock.invalidate()
+        }
+        RunLoop.main.add(clock, forMode: .common)
+        await click(button)
+        clock.invalidate()
+        NotificationCenter.default.removeObserver(opened)
+        await wait(300)
+    }
+
     // MARK: Run
 
     static func run() async {
@@ -223,6 +247,29 @@ extension AppDelegate {
         check("a name asked right after a deletion can be typed at once", window?.firstResponder is NSTextView)
         layout.endPrompt()
         await wait(300)
+
+        // Auto drops unsaved changes: it asks first.
+        let kept = model.value(.brightness), auto = (266.0, 333.0)
+        func stored() -> Int? { model.library.preset(named: "Day")?.values[.brightness] }
+        await click((300, 459), (260, 459), (230, 459))
+        let changed = model.value(.brightness)
+        await click(auto)
+        check("Auto asks before dropping unsaved changes", layout.prompt == .leave(for: nil) && !model.isAuto && model.value(.brightness) == changed && changed != kept, "\(height()) pt")
+        await press("\u{1B}", code: 53)
+        check("Escape stays on the preset, changes kept", layout.prompt == nil && !model.isAuto && model.isDirty && model.value(.brightness) == changed && height() == 536)
+        await click(auto)
+        await click((262, height() - 32))
+        check("No goes to Auto without saving", layout.prompt == nil && model.isAuto && stored() == kept)
+        await click(auto)
+        check("a second click on Auto gives the preset back", !model.isAuto && !model.isDirty && model.value(.brightness) == kept)
+
+        await click((300, 459), (260, 459), (230, 459))
+        await choose("Night", in: (62, 333))
+        check("another preset asks too", layout.prompt == .leave(for: "Night") && model.working.name == "Day" && model.value(.brightness) == changed, "\(height()) pt")
+        await click((262, height() - 32))
+        check("No changes preset without saving", layout.prompt == nil && model.working.name == "Night" && stored() == kept)
+        await choose("Day", in: (62, 333))
+        check("without unsaved changes the preset changes at once", layout.prompt == nil && model.working.name == "Day" && height() == 485, "\(height()) pt")
 
         DeviceMonitor.current!.onChange(false)
         await wait(700)

@@ -4,6 +4,8 @@
 "Show all settings" = "Show all settings";
 "Set the Auto target" = "Set the Auto target";
 "Auto then keeps your face as bright and as warm as it is now." = "Auto then keeps your face as bright and as warm as it is now.";
+"Flicker filter" = "Flicker filter";
+"The frequency of the mains where you are, to keep artificial light from flickering." = "The frequency of the mains where you are, to keep artificial light from flickering.";
 "Launch at login" = "Launch at login";
 "Quit Facet" = "Quit Facet";
 

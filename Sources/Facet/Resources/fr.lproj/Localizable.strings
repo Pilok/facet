@@ -4,6 +4,8 @@
 "Show all settings" = "Afficher tous les réglages";
 "Set the Auto target" = "Définir la cible Auto";
 "Auto then keeps your face as bright and as warm as it is now." = "Auto garde ensuite ton visage aussi lumineux et de la même teinte que maintenant.";
+"Flicker filter" = "Anti-scintillement";
+"The frequency of the mains where you are, to keep artificial light from flickering." = "La fréquence du courant là où tu es, pour que la lumière artificielle ne scintille pas dans l’image.";
 "Launch at login" = "Lancer à l’ouverture de session";
 "Quit Facet" = "Quitter Facet";
 

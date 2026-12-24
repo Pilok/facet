@@ -33,6 +33,7 @@ public final class FakeCamera: @unchecked Sendable {
         get { lock.withLock { current } }
         set { lock.withLock { current = newValue } }
     }
+    public static func value(_ id: ControlID) -> Int? { lock.withLock { values[id] } }
     public static var writes: Int { lock.withLock { count } }
 
     static func read(_ spec: ControlSpec) -> Int { lock.withLock { values[spec.id] ?? spec.seed } }
@@ -42,6 +43,15 @@ public final class FakeCamera: @unchecked Sendable {
             if !current.refused.contains(spec.id) { values[spec.id] = value }
         }
     }
+}
+
+/// In memory: a suite would leave an empty file in ~/Library/Preferences.
+public final class MemoryDefaults: UserDefaults, @unchecked Sendable {
+    private var values: [String: Any] = [:]
+    public override func integer(forKey key: String) -> Int { values[key] as? Int ?? 0 }
+    public override func bool(forKey key: String) -> Bool { values[key] as? Bool ?? false }
+    public override func set(_ value: Int, forKey key: String) { values[key] = value }
+    public override func set(_ value: Bool, forKey key: String) { values[key] = value }
 }
 
 public enum RefocusError: Error, Equatable { case cameraBusy, permissionDenied, disconnected }

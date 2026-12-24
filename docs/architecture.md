@@ -48,7 +48,7 @@ Each USB request is given up after 1 s (`IOKitUVCDevice.requestTimeout`; the C1 
 2. `ApplyScheduler` waits 800 ms; a newer arrival in that window replaces the older one, so a burst applies once. Choosing a preset applies at once and cancels any arrival still waiting. An arrival applies a second time 3 s later, because the C1 can undo writes made while it boots (see `uvc-control-map.md`).
 3. `ApplyEngine` writes each control of the preset in profile order, clamped to its range: auto modes are switched off before the manual controls they lock. It reads every value back, retries the mismatched ones once, and reports `ok`, `mismatched` or `disconnected`.
 
-Settings that the camera resets at power-up (power line filter, white balance auto, focus auto) are written on every apply. Only focus auto is visible: it is the Autofocus switch, stored in each preset and on by default. While it is on, the fixed focus is not written and Refocus is not offered.
+Settings that the camera resets at power-up (power line filter, white balance auto, focus auto) are written on every apply. Two of them can be changed. The power line filter (50 or 60 Hz, in the grid menu) depends on where the Mac is: `Preferences` holds it, the Mac's region gives the first value (`PowerLine.usual`), and `ApplyEngine` writes it whatever the preset holds. Presets still carry a `powerLine` value, which no longer counts. Changing it writes that control alone. Focus auto is the Autofocus switch, stored in each preset and on by default. While it is on, the fixed focus is not written and Refocus is not offered.
 
 ## Presets file
 

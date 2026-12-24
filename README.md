@@ -16,6 +16,7 @@ Facet is an independent project. It is not affiliated with, endorsed by or suppo
 - **Autofocus**: the camera's own, on by default, stored in each preset, and run again after each preset change (a short blur). Turn it off for a fixed focus.
 - **Refocus** (fixed focus only): sweeps the lens and keeps the sharpest position, measured on your face when one is found, else on the centre of the image.
 - **Auto**: set the image the way you like it, click **Create the Auto target** while facing the camera, then **Auto**. Facet keeps your face as bright and as warm as the target, in small steps, by adjusting exposure, brightness and white balance. It works while the menu is open or another app uses the camera, and never turns the camera on otherwise. It needs a visible face.
+- **Flicker filter**: 50 or 60 Hz, chosen from your Mac's region. Change it in the grid menu if artificial light flickers in the image.
 - **Launch at login** and a **light mode**, from the grid menu at the top right.
 
 ## Limits

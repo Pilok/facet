@@ -32,7 +32,7 @@ MainActor.assumeIsolated {
             if locked { chmod(file.path, 0) }
             FakeCamera.setup = setup
             FakeCamera.setup.isPresent = connected
-            model = AppModel()
+            model = AppModel(preferences: Preferences(defaults: MemoryDefaults(), region: "BE"))
             model.menuVisibilityChanged(true)
         }
     }
@@ -90,7 +90,15 @@ MainActor.assumeIsolated {
     }
 
     // The four arrangements.
-    state("compact")
+    state("compact") { stage in
+        wait(1)
+        let before = FakeCamera.writes, start = FakeCamera.value(.powerLine)
+        stage.model.setPowerLine(.hz60); wait(0.2)
+        check("60 Hz is a single write, and no change to the preset", start == 1 && FakeCamera.value(.powerLine) == 2 && FakeCamera.writes == before + 1 && !stage.model.isDirty)
+        stage.model.select("Night"); wait(0.8)
+        check("60 Hz stays when the preset changes", FakeCamera.value(.powerLine) == 2 && FakeCamera.value(.brightness) == 130)
+        stage.model.select("Day")
+    }
     state("histogram") { $0.layout.toggleGraph() }
     state("list") { $0.layout.toggleList() }
     state("list-histogram") { stage in

@@ -19,7 +19,7 @@ The Opal C1 enumerates as a standard UVC camera (USB `03e7:f63d`, VideoControl i
 | `sharpness` | Sharpness (PU) | 0x08 | 2 | 0...4 | 0 | none |
 | `whiteBalanceAuto` | White Balance Temperature, Auto (PU) | 0x0B | 1 | 0...1 | 0 | none |
 | `whiteBalance` | White Balance Temperature (PU) | 0x0A | 2 | 2810...6500 K | 3600 | White balance (K) |
-| `powerLine` | Power Line Frequency (PU) | 0x05 | 1 | 0...2 | 1 (50 Hz) | Antiband |
+| `powerLine` | Power Line Frequency (PU) | 0x05 | 1 | 0...2 | 1 (50 Hz) or 2 (60 Hz), from the Mac's region | Antiband |
 | `focusAuto` | Focus, Auto (CT) | 0x08 | 1 | 0...1 | 1 | none |
 | `focus` | Focus Absolute (CT) | 0x06 | 2 | 110...255 | 146 | Focus |
 

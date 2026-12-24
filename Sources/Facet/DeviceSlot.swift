@@ -26,9 +26,9 @@ final class DeviceSlot: @unchecked Sendable {
         do { try device().write(spec, value: value) } catch UVCError.disconnected { reset(); throw UVCError.disconnected }
     }
 
-    func apply(_ preset: Preset) -> ApplyOutcome {
+    func apply(_ preset: Preset, powerLine: PowerLine) -> ApplyOutcome {
         guard let device = try? device() else { return .disconnected }
-        let outcome = ApplyEngine.apply(preset, profile: profile, to: device)
+        let outcome = ApplyEngine.apply(preset, powerLine: powerLine, profile: profile, to: device)
         if outcome == .disconnected { reset() }
         return outcome
     }

@@ -91,6 +91,11 @@ private struct MenuHeader: View {
                 .disabled(!canCapture)
                 .help(Text("Auto then keeps your face as bright and as warm as it is now."))
             Divider()
+            Picker("Flicker filter", selection: Binding(get: { model.powerLine }, set: { model.setPowerLine($0) })) {
+                Text(verbatim: "50 Hz").tag(PowerLine.hz50)
+                Text(verbatim: "60 Hz").tag(PowerLine.hz60)
+            }
+            .help(Text("The frequency of the mains where you are, to keep artificial light from flickering."))
             Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
             Button("Quit Facet") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
         } label: {

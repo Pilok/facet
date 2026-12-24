@@ -6,7 +6,7 @@
 - One setting at a time under the preset, or all of them in a list. The histogram is a button: click it to enlarge it. Both open and close without moving what is above them.
 - Precise scales: drag, click, arrow keys, or hold Shift for a tenth of the speed.
 - Unsaved changes show Cancel and Save under the settings; Command-S saves. Choosing another preset or Auto asks whether to save them first. New, Rename and Delete ask in the menu itself; Escape cancels.
-- The grid menu holds the light mode, the list, the Auto target, launch at login and Quit.
+- The grid menu holds the light mode, the list, the Auto target, the flicker filter, launch at login and Quit.
 - "The C1 is not responding" has its own alert, with Reapply. A camera that hangs is given up after 1 s: it no longer blocks Facet until the next launch.
 - Menu bar app for the Opal C1: applies the last-used preset on plug-in, launch and wake, with read-back verification and one retry.
 - Presets: select, live sliders, save, new, rename, delete; JSON store with atomic writes and recovery of unreadable files.
@@ -18,7 +18,8 @@
 - The menu window follows the height of its content when the camera is plugged or unplugged.
 - The menu bar icon leaves with the camera and comes back with it.
 - Autofocus runs again after a preset change.
-- Autofocus switch, on by default and stored in each preset. Automatic white balance switched off before manual values are written; power line filter set to 50 Hz.
+- Autofocus switch, on by default and stored in each preset. Automatic white balance switched off before manual values are written.
+- Flicker filter at 50 or 60 Hz, chosen from the Mac's region, with a setting in the grid menu. It belongs to the Mac: every preset follows it, whatever value it holds.
 - One-shot Refocus on the detected face or the image centre, restoring the previous focus on failure.
 - One serial queue for every camera write: a newer preset always wins over a pending plug-in apply, and sliders never interleave with a refocus.
 - Refocus refuses a dark or featureless scene instead of guessing.

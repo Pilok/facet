@@ -24,6 +24,7 @@ edit() {
   FROM="$2" TO="$3" perl -0pi -e 's/\Q$ENV{FROM}\E/$ENV{TO}/' "$WORK/Sources/Facet/$1"
 }
 edit FacetApp.swift 'layout = MenuLayout()' 'layout = Bench.layout'
+edit FacetApp.swift 'AppModel()' 'AppModel(preferences: Bench.preferences)'
 edit MenuView.swift 'canCapture: canCapture).frame(height: 50)' 'canCapture: canCapture).frame(height: 50).background(Marker("header"))'
 edit MenuView.swift 'canCapture: canCapture).frame(height: 52)' 'canCapture: canCapture).frame(height: 52).background(Marker("presets"))'
 edit MenuView.swift '.background(WindowVisibility' '.background(Marker("panel")).background(WindowVisibility'

@@ -48,7 +48,9 @@ final class AppModel: ObservableObject {
     /// Plugged in, but the last write found no camera to talk to.
     @Published private(set) var isUnreachable = false
     @Published private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @Published private(set) var powerLine: PowerLine
 
+    private let preferences: Preferences
     private var store: PresetStore
     private var monitor: DeviceMonitor?
     /// One camera handle, used only inside scheduler work, so never by two writers at once.
@@ -60,8 +62,10 @@ final class AppModel: ObservableObject {
     /// False while the camera that was there before Facet is reported.
     private var hasLaunched = false
 
-    init() {
+    init(preferences: Preferences = Preferences()) {
         defer { AppDelegate.model = self }
+        self.preferences = preferences
+        powerLine = preferences.powerLine
         var store = PresetStore(fileURL: PresetStore.defaultFileURL(), profile: .opalC1,
                                 seedName: String(localized: "Desk", comment: "Name of the preset created on first launch"))
         let (library, source) = store.load()
@@ -70,7 +74,7 @@ final class AppModel: ObservableObject {
         self.isAuto = library.autoSelected
         self.working = (library.autoSelected ? library.auto?.base : library.preset(named: library.lastUsed)) ?? library.presets[0]
         let slot = self.slot
-        scheduler = ApplyScheduler(settle: Self.arrivalSettle) { slot.apply($0) }
+        scheduler = ApplyScheduler(settle: Self.arrivalSettle) { slot.apply($0, powerLine: preferences.powerLine) }
         switch source {
         case .file, .absent: break
         case .recovered:
@@ -326,12 +330,26 @@ final class AppModel: ObservableObject {
         guard working.values[id] != value else { return }
         working.values[id] = value
         isDirty = working != library.preset(named: working.name)
+        write(spec) { $0.working.values[id] }
+    }
+
+    /// 50 or 60 Hz, for this Mac and every preset. Written alone: applying the whole preset would
+    /// blur the image to restart the autofocus.
+    func setPowerLine(_ value: PowerLine) {
+        guard value != powerLine, let spec = profile.spec(.powerLine) else { return }
+        preferences.powerLine = value
+        powerLine = value
+        write(spec) { $0.powerLine.rawValue }
+    }
+
+    /// Writes one control through the camera queue, with the value it has by then.
+    private func write(_ spec: ControlSpec, _ value: @escaping @MainActor @Sendable (AppModel) -> Int?) {
         guard connected, !composerIsRunning else { return }
         let slot = self.slot
         Task {
             do {
-                let wasWritten = try await scheduler.latest(id) {
-                    guard let latest = await MainActor.run(body: { self.working.values[id] }) else { return }
+                let wasWritten = try await scheduler.latest(spec.id) {
+                    guard let latest = await value(self) else { return }
                     try slot.write(spec, value: latest)
                 }
                 if wasWritten { writeSucceeded() }
@@ -339,7 +357,7 @@ final class AppModel: ObservableObject {
                 slot.reset()
                 applied(.disconnected)
             } catch {
-                applied(.mismatched([id]))
+                applied(.mismatched([spec.id]))
             }
         }
     }

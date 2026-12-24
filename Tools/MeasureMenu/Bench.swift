@@ -30,9 +30,11 @@ extension AppDelegate {
 
 @MainActor enum Bench {
     static let layout = MenuLayout()
+    static let preferences = Preferences(defaults: MemoryDefaults(), region: "BE")
     static var markers: [String: NSView] = [:]
     private static var failures = 0
     private static var pullDown: NSMenu?
+    private static var titles: [String] = []
     private static var csv = "look,sequence,time_ms,window_height_pt,window_top_pt,content_height_pt,header_pt,image_top_pt,image_bottom_pt,preset_row_pt\n"
 
     private static var model: AppModel { AppDelegate.model! }
@@ -142,9 +144,11 @@ extension AppDelegate {
         await wait(450)
     }
 
-    /// Chooses in a pull-down menu, then closes it.
-    private static func choose(_ title: String, in button: (Double, Double)) async {
+    /// Chooses in a pull-down menu or one of its submenus, then closes it. Returns the titles it had.
+    @discardableResult
+    private static func choose(_ title: String, in button: (Double, Double)) async -> [String] {
         pullDown = nil
+        titles = []
         let opened = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification, object: nil, queue: nil) { note in
             nonisolated(unsafe) let object = note.object
             MainActor.assumeIsolated { pullDown = pullDown ?? object as? NSMenu }
@@ -153,7 +157,11 @@ extension AppDelegate {
         let clock = Timer(timeInterval: 0.2, repeats: true) { clock in
             MainActor.assumeIsolated {
                 guard let open = pullDown else { return }
-                if let index = open.items.firstIndex(where: { $0.title == title }) { open.performActionForItem(at: index) }
+                for menu in [open] + open.items.compactMap(\.submenu) {
+                    menu.update()
+                    titles += menu.items.filter { !$0.isSeparatorItem }.map { ($0.state == .on ? "✓" : "") + $0.title }
+                    if let index = menu.items.firstIndex(where: { $0.title == title }) { menu.performActionForItem(at: index) }
+                }
                 open.cancelTrackingWithoutAnimation()
             }
             clock.invalidate()
@@ -163,6 +171,7 @@ extension AppDelegate {
         clock.invalidate()
         NotificationCenter.default.removeObserver(opened)
         await wait(300)
+        return titles
     }
 
     // MARK: Run
@@ -269,6 +278,16 @@ extension AppDelegate {
         check("No changes preset without saving", layout.prompt == nil && model.working.name == "Night" && stored() == kept)
         await choose("Day", in: (62, 333))
         check("without unsaved changes the preset changes at once", layout.prompt == nil && model.working.name == "Day" && height() == 485, "\(height()) pt")
+
+        // In a submenu of the grid menu, which the renders cannot show.
+        let grid = (347.0, 25.0)
+        model.setPowerLine(.hz50)
+        await wait(200)
+        let offered = await choose("60 Hz", in: grid)
+        check("the grid menu offers 50 and 60 Hz", offered.contains("✓50 Hz") && offered.contains("60 Hz"), offered.joined(separator: ", "))
+        check("60 Hz goes to the camera and leaves the preset alone", model.powerLine == .hz60 && FakeCamera.value(.powerLine) == 2 && !model.isDirty)
+        await choose("50 Hz", in: grid)
+        check("and back to 50 Hz", model.powerLine == .hz50 && FakeCamera.value(.powerLine) == 1)
 
         DeviceMonitor.current!.onChange(false)
         await wait(700)

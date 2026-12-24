@@ -4,6 +4,8 @@ import FacetCore
 import FacetHardware
 
 let profile = DeviceProfile.opalC1
+/// The app's, so that a check from the terminal leaves the flicker filter as chosen in the menu.
+let preferences = Preferences(defaults: UserDefaults(suiteName: "io.github.pilok.facet") ?? .standard)
 
 func usage() -> Never {
     print("""
@@ -56,7 +58,7 @@ case "apply-seed":
     let device = openDevice()
     let seed = PresetLibrary.seeded(profile: profile, name: "Seed").presets[0]
     let start = Date()
-    let outcome = ApplyEngine.apply(seed, profile: profile, to: device)
+    let outcome = ApplyEngine.apply(seed, powerLine: preferences.powerLine, profile: profile, to: device)
     print("\(outcome) in \(Int(Date().timeIntervalSince(start) * 1000)) ms")
 case "watch":
     // On each arrival: time until the camera answers, then apply the seed preset.
@@ -67,7 +69,7 @@ case "watch":
             if let device = try? IOKitUVCDevice.open(profile: profile), (try? device.read(focus)) != nil {
                 let ready = Int(Date().timeIntervalSince(start) * 1000)
                 let seed = PresetLibrary.seeded(profile: profile, name: "Seed").presets[0]
-                let outcome = ApplyEngine.apply(seed, profile: profile, to: device)
+                let outcome = ApplyEngine.apply(seed, powerLine: preferences.powerLine, profile: profile, to: device)
                 print("  ready after \(ready) ms, apply-seed: \(outcome) (\(Int(Date().timeIntervalSince(start) * 1000)) ms total)")
                 fflush(stdout)
                 return

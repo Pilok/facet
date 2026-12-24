@@ -16,7 +16,7 @@
 - Live preview and RGB histogram while the menu is open, with the share of the image that is too dark or burnt, in whole percents.
 - A camera plugged in while the menu is open is left alone for 5 s before its video opens: "The C1 is starting…".
 - The menu window follows the height of its content when the camera is plugged or unplugged.
-- The menu bar icon leaves with the camera and comes back with it.
+- The menu bar icon leaves with the camera and comes back with it. Until a first C1 is plugged in, it stays, and the menu asks for the camera.
 - Autofocus runs again after a preset change.
 - Autofocus switch, on by default and stored in each preset. Automatic white balance switched off before manual values are written.
 - Flicker filter at 50 or 60 Hz, chosen from the Mac's region, with a setting in the grid menu. It belongs to the Mac: every preset follows it, whatever value it holds.

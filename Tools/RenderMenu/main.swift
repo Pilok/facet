@@ -27,12 +27,14 @@ MainActor.assumeIsolated {
     @MainActor final class Stage {
         let model: AppModel
         let layout = MenuLayout()
-        init(_ sample: Data, at file: URL, setup: FakeCamera.Setup, connected: Bool, locked: Bool) {
+        init(_ sample: Data, at file: URL, setup: FakeCamera.Setup, connected: Bool, locked: Bool, hasSeenCamera: Bool) {
             try! sample.write(to: file)
             if locked { chmod(file.path, 0) }
             FakeCamera.setup = setup
             FakeCamera.setup.isPresent = connected
-            model = AppModel(preferences: Preferences(defaults: MemoryDefaults(), region: "BE"))
+            let preferences = Preferences(defaults: MemoryDefaults(), region: "BE")
+            preferences.hasSeenCamera = hasSeenCamera
+            model = AppModel(preferences: preferences)
             model.menuVisibilityChanged(true)
         }
     }
@@ -75,11 +77,11 @@ MainActor.assumeIsolated {
     }
 
     @MainActor func state(_ name: String, setup: FakeCamera.Setup = .init(), connected: Bool = true, presets: Data? = nil, locked: Bool = false,
-                          settle: Double = 0.35, _ prepare: (Stage) -> Void = { _ in }) {
+                          hasSeenCamera: Bool = true, settle: Double = 0.35, _ prepare: (Stage) -> Void = { _ in }) {
         if let only, !name.contains(only) { return }
         rank += 1
         guard rank % share[1] == share[0] else { return }
-        let stage = Stage(presets ?? sample, at: file, setup: setup, connected: connected, locked: locked)
+        let stage = Stage(presets ?? sample, at: file, setup: setup, connected: connected, locked: locked, hasSeenCamera: hasSeenCamera)
         stage.layout.light = light
         wait(0.15)
         prepare(stage)
@@ -217,10 +219,25 @@ MainActor.assumeIsolated {
     state("denied", setup: .init(video: .denied))
     state("no-image", setup: .init(video: .busy))
     state("starting", setup: .init(video: .starting))
-    state("disconnected", connected: false)
-    state("plugged-in", connected: false) { stage in
+    /// Whether the icon is still there once the menu has been closed for longer than its delay.
+    @MainActor func iconStays(_ stage: Stage) -> Bool {
+        if light { return true }  // No check, so no wait.
+        stage.model.menuVisibilityChanged(false)
+        wait(Double(AppModel.iconDelay.components.seconds) + 0.5)
+        return stage.model.iconVisible
+    }
+    state("first-launch", connected: false, hasSeenCamera: false) { stage in
+        check("the icon stays until a C1 is plugged in for the first time", iconStays(stage))
+    }
+    state("disconnected", connected: false) { stage in
+        check("once a C1 has been seen, the icon leaves without it", !iconStays(stage))
+        stage.model.showIcon()
+        check("opening Facet again shows the icon", stage.model.iconVisible)
+    }
+    state("plugged-in", connected: false, hasSeenCamera: false) { stage in
         DeviceMonitor.current!.onChange(true); wait(1)
         check("a camera just plugged in is not opened while it boots", stage.model.preview.state == .booting)
+        check("the first C1 is remembered", stage.model.hasSeenCamera)
     }
 
     // Presets.

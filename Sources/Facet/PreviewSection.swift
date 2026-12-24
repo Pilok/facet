@@ -10,6 +10,7 @@ struct PreviewSection: View {
     @ObservedObject var preview: PreviewModel
     let layout: MenuLayout
     let connected: Bool
+    let hasSeenCamera: Bool
     @Environment(\.paint) private var paint
 
     var body: some View {
@@ -28,9 +29,24 @@ struct PreviewSection: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 if hasHistogram { HistogramButton(histogram: preview.histogram, layout: layout) }
             }
-        } else {
+        } else if hasSeenCamera {
             message("Connect the Opal C1 to see the preview.", icon: "video.slash", color: paint.signal).padding(.vertical, 24)
+        } else {
+            welcome.padding(.vertical, 24)
         }
+    }
+
+    /// First launch without a camera: nothing is wrong yet, so nothing is coral.
+    private var welcome: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "cable.connector").font(.title2).foregroundStyle(paint.value).accessibilityHidden(true)
+            VStack(spacing: 4) {
+                Text("Plug in your Opal C1").font(.system(size: 16, weight: .semibold))
+                Text("Your preset will then apply by itself.").foregroundStyle(paint.fog)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(.horizontal, 20)
     }
 
     /// Kept while the camera starts, without figures: the menu must not grow each time it opens.

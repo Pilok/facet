@@ -21,7 +21,7 @@ public enum PowerLine: Int, CaseIterable, Sendable {
 
 /// What Facet remembers about this Mac, apart from the presets.
 public struct Preferences: @unchecked Sendable {  // `UserDefaults` is thread-safe.
-    private static let powerLineKey = "powerLine"
+    private static let powerLineKey = "powerLine", hasSeenCameraKey = "hasSeenCamera"
     private let defaults: UserDefaults
     private let region: String?
 
@@ -34,5 +34,11 @@ public struct Preferences: @unchecked Sendable {  // `UserDefaults` is thread-sa
     public var powerLine: PowerLine {
         get { PowerLine(rawValue: defaults.integer(forKey: Self.powerLineKey)) ?? .usual(in: region) }
         nonmutating set { defaults.set(newValue.rawValue, forKey: Self.powerLineKey) }
+    }
+
+    /// Whether a C1 was ever plugged into this Mac while Facet was running.
+    public var hasSeenCamera: Bool {
+        get { defaults.bool(forKey: Self.hasSeenCameraKey) }
+        nonmutating set { defaults.set(newValue, forKey: Self.hasSeenCameraKey) }
     }
 }

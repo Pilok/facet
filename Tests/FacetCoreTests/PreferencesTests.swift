@@ -28,6 +28,13 @@ func theFlickerFilterStartsFromTheRegion(region: String?, expected: PowerLine) {
     #expect(preferences.powerLine == .hz50)
 }
 
+@Test func aCameraSeenOnceIsRemembered() {
+    let defaults = MemoryDefaults(), preferences = Preferences(defaults: defaults, region: nil)
+    #expect(!preferences.hasSeenCamera)
+    preferences.hasSeenCamera = true
+    #expect(Preferences(defaults: defaults, region: nil).hasSeenCamera)
+}
+
 /// The filter's values in the camera: 0 would turn it off.
 @Test func frequenciesHaveTheValuesOfTheCamera() {
     #expect(PowerLine.hz50.rawValue == 1 && PowerLine.hz60.rawValue == 2)

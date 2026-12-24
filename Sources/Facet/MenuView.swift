@@ -14,7 +14,7 @@ struct MenuView: View {
         FittedPanel(limit: room) {
             VStack(spacing: 0) {
                 MenuHeader(layout: layout, canCapture: canCapture).frame(height: 50).inset()
-                PreviewSection(preview: model.preview, layout: layout, connected: model.connected)
+                PreviewSection(preview: model.preview, layout: layout, connected: model.connected, hasSeenCamera: model.hasSeenCamera)
                 CameraAlert()
                 Rule().inset()
                 PresetRow(layout: layout, canCapture: canCapture).frame(height: 52).inset()

@@ -60,7 +60,7 @@ Settings that the camera resets at power-up (power line filter, white balance au
 
 ## Menu bar icon
 
-Without the camera, the icon disappears 5 s after the menu is closed. Facet keeps running, at no cost, because it has to see the camera come back to apply the preset. Opening Facet again from the Finder shows the icon once more. SwiftUI writes `isInserted` back on every update, so `FacetApp` only lets real changes through: publishing the same value loops for ever.
+Without the camera, the icon disappears 5 s after the menu is closed. Facet keeps running, at no cost, because it has to see the camera come back to apply the preset. Opening Facet again from the Finder shows the icon once more. On a Mac where Facet has never seen a C1 (`Preferences.hasSeenCamera`), the icon stays and the menu asks to plug one in: otherwise a first launch without the camera would look like an app that does not start. SwiftUI writes `isInserted` back on every update, so `FacetApp` only lets real changes through: publishing the same value loops for ever.
 
 ## Menu window size
 

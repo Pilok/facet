@@ -11,6 +11,8 @@
 
 /* Preview */
 "Connect the Opal C1 to see the preview." = "Branche la C1 pour voir l’aperçu.";
+"Plug in your Opal C1" = "Branche ta C1";
+"Your preset will then apply by itself." = "Ton profil s’appliquera tout seul.";
 "Allow Facet in System Settings › Privacy & Security › Camera." = "Autorise Facet dans Réglages Système › Confidentialité et sécurité › Caméra.";
 "The C1 is starting…" = "La C1 démarre…";
 "No image. Trying again…" = "Aucune image. Nouvelle tentative…";

@@ -49,6 +49,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var isUnreachable = false
     @Published private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
     @Published private(set) var powerLine: PowerLine
+    /// False on a Mac where Facet has never met a C1: the icon stays, and the menu asks for the camera.
+    @Published private(set) var hasSeenCamera: Bool
 
     private let preferences: Preferences
     private var store: PresetStore
@@ -66,6 +68,7 @@ final class AppModel: ObservableObject {
         defer { AppDelegate.model = self }
         self.preferences = preferences
         powerLine = preferences.powerLine
+        hasSeenCamera = preferences.hasSeenCamera
         var store = PresetStore(fileURL: PresetStore.defaultFileURL(), profile: .opalC1,
                                 seedName: String(localized: "Desk", comment: "Name of the preset created on first launch"))
         let (library, source) = store.load()
@@ -165,6 +168,10 @@ final class AppModel: ObservableObject {
         let isPluggedIn = isConnected && !connected && hasLaunched
         Logger.camera.notice("\(isPluggedIn ? "plugged in" : isConnected ? "present" : "unplugged", privacy: .public)")
         if isPluggedIn { preview.cameraPluggedIn() }
+        if isConnected, !hasSeenCamera {
+            preferences.hasSeenCamera = true
+            hasSeenCamera = true
+        }
         status.connectionChanged(isConnected)
         isUnreachable = false
         slot.reset()
@@ -193,7 +200,7 @@ final class AppModel: ObservableObject {
         iconTask?.cancel()
         iconTask = nil
         if connected { if !iconVisible { iconVisible = true }; return }
-        guard !menuVisible else { return }
+        guard !menuVisible, hasSeenCamera else { return }
         iconTask = Task { [weak self] in
             try? await Task.sleep(for: Self.iconDelay)
             if !Task.isCancelled { self?.iconVisible = false }

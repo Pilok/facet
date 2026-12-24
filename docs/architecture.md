@@ -102,7 +102,7 @@ The Opal C1 exposes a vendor Extension Unit (id 4) whose controls are undocument
 
 ## Adding a camera
 
-Add a `DeviceProfile` with the USB ids, the VideoControl interface number and a control table (UVC selector codes from the UVC 1.1 tables, ranges from `GET_MIN`/`GET_MAX`). Its units must be allowed in `UVCUnitKind.isReachable`: check first that they are a Camera Terminal and a Processing Unit. Nothing else depends on the Opal C1.
+Add a `DeviceProfile` with the USB ids (the video is found by them too, see `modelID`), the VideoControl interface number and a control table (UVC selector codes from the UVC 1.1 tables, ranges from `GET_MIN`/`GET_MAX`). Its units must be allowed in `UVCUnitKind.isReachable`: check first that they are a Camera Terminal and a Processing Unit. Nothing else depends on the Opal C1.
 
 ## Preset changes
 

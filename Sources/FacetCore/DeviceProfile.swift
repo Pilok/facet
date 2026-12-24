@@ -61,6 +61,10 @@ public struct DeviceProfile: Sendable {
         self.controls = controls
     }
 
+    /// What macOS calls the model of a UVC camera, in AVFoundation and in CoreMediaIO: the USB ids in
+    /// decimal. The video is found by it, so that it is always the camera that gets the settings.
+    public var modelID: String { "UVC Camera VendorID_\(vendorID) ProductID_\(productID)" }
+
     public func spec(_ id: ControlID) -> ControlSpec? {
         controls.first { $0.id == id }
     }

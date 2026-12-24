@@ -90,7 +90,7 @@ case "watch":
 case "refocus":
     let device = openDevice()
     let settle = args.count > 1 ? Int(args[1]) ?? 60 : 60
-    let refocuser = Refocuser(device: device, profile: profile, grabber: FrameGrabber(deviceName: profile.name), settle: .milliseconds(settle))
+    let refocuser = Refocuser(device: device, profile: profile, grabber: FrameGrabber(modelID: profile.modelID), settle: .milliseconds(settle))
     let start = Date()
     let done = DispatchSemaphore(value: 0)
     // Detached: top-level code runs on the main actor, which `done.wait()` blocks.

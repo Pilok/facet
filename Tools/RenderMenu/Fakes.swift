@@ -47,7 +47,7 @@ public final class FakeCamera: @unchecked Sendable {
 public enum RefocusError: Error, Equatable { case cameraBusy, permissionDenied, disconnected }
 
 public enum CameraActivity {
-    public static func isRunning(deviceNamed: String) -> Bool { false }
+    public static func isRunning(modelID: String) -> Bool { false }
 }
 
 @MainActor public final class DeviceMonitor {
@@ -73,7 +73,7 @@ public final class FrameGrabber: @unchecked Sendable {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var frames = 0
     private let lease = CameraLease(open: {}, close: {})
-    public init(deviceName: String) {}
+    public init(modelID: String) {}
     public func authorize() async throws { if FakeCamera.setup.video == .denied { throw RefocusError.permissionDenied } }
     public var frameCount: Int { Self.lock.withLock { Self.frames += 1; return Self.frames } }
     public var idleTime: Duration? { get async { await lease.idleTime } }

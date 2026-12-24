@@ -2,8 +2,8 @@ import CoreMediaIO
 
 /// Tells whether any app, this one included, has a camera running. Needs no camera access.
 public enum CameraActivity {
-    public static func isRunning(deviceNamed name: String) -> Bool {
-        devices().contains { self.name(of: $0) == name && isRunning($0) }
+    public static func isRunning(modelID: String) -> Bool {
+        devices().contains { self.modelID(of: $0) == modelID && isRunning($0) }
     }
 
     private static func address(_ selector: Int) -> CMIOObjectPropertyAddress {
@@ -21,8 +21,8 @@ public enum CameraActivity {
         return ids
     }
 
-    private static func name(of device: CMIOObjectID) -> String? {
-        var address = address(kCMIOObjectPropertyName), used: UInt32 = 0
+    private static func modelID(of device: CMIOObjectID) -> String? {
+        var address = address(kCMIODevicePropertyModelUID), used: UInt32 = 0
         var value: Unmanaged<CFString>?
         let size = UInt32(MemoryLayout<Unmanaged<CFString>?>.size)
         guard CMIOObjectGetPropertyData(device, &address, 0, nil, size, &used, &value) == 0 else { return nil }

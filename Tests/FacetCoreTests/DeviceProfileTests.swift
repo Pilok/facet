@@ -36,6 +36,11 @@ import Testing
     }
 }
 
+/// Read on the C1 on 24/12/2026, the same in AVFoundation and in CoreMediaIO.
+@Test func videoIsFoundByTheUSBIdentity() {
+    #expect(DeviceProfile.opalC1.modelID == "UVC Camera VendorID_999 ProductID_63037")
+}
+
 @Test func unitIDMatchesUnitKind() {
     for spec in DeviceProfile.opalC1.controls {
         switch spec.unit {

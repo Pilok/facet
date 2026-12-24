@@ -27,7 +27,7 @@ final class AppModel: ObservableObject {
     nonisolated static let autoArrivalSettle: Duration = .seconds(5)
 
     let profile = DeviceProfile.opalC1
-    let preview = PreviewModel(grabber: FrameGrabber(deviceName: DeviceProfile.opalC1.name))
+    let preview = PreviewModel(grabber: FrameGrabber(modelID: DeviceProfile.opalC1.modelID))
     private(set) var menuVisible = false
     /// Facet leaves the menu bar with the camera, and keeps running to see it come back.
     @Published var iconVisible = true
@@ -305,7 +305,7 @@ final class AppModel: ObservableObject {
     /// Auto rests while the vendor app holds the settings.
     var autoSeesMenu: Bool { menuVisible && !composerIsRunning }
 
-    func isCameraRunningForAuto() -> Bool { !composerIsRunning && CameraActivity.isRunning(deviceNamed: profile.name) }
+    func isCameraRunningForAuto() -> Bool { !composerIsRunning && CameraActivity.isRunning(modelID: profile.modelID) }
 
     private func acceptsAuto(_ run: Int) -> Bool { isAuto && run == autoRun && connected && !composerIsRunning }
 

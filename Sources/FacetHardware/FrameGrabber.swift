@@ -13,7 +13,7 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
     /// One frame out of three feeds the histogram, about 10 per second.
     private static let histogramInterval = 3
 
-    private let deviceName: String
+    private let modelID: String
     private let session = AVCaptureSession()
     private let queue = DispatchQueue(label: "io.github.pilok.facet.frames")
     private let lock = NSLock()
@@ -25,8 +25,9 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
     private var wholeFrame: WholeFrame?
     private var lease: CameraLease!
 
-    public init(deviceName: String) {
-        self.deviceName = deviceName
+    /// `modelID`: see `DeviceProfile.modelID`.
+    public init(modelID: String) {
+        self.modelID = modelID
         super.init()
         lease = CameraLease(open: { [unowned self] in try open() }, close: { [unowned self] in close() })
     }
@@ -70,7 +71,7 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
 
     private func open() throws {
         let devices = AVCaptureDevice.DiscoverySession(deviceTypes: [.external], mediaType: .video, position: .unspecified).devices
-        guard let device = devices.first(where: { $0.localizedName == deviceName }) else { throw RefocusError.disconnected }
+        guard let device = devices.first(where: { $0.modelID == modelID }) else { throw RefocusError.disconnected }
         guard let input = try? AVCaptureDeviceInput(device: device) else { throw RefocusError.cameraBusy }
 
         session.beginConfiguration()

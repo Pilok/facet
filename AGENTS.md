@@ -6,14 +6,14 @@ macOS menu bar app (Swift 6, SwiftUI `MenuBarExtra`, macOS 14+) for the Opal C1 
 
 ```bash
 swift test                    # 150 tests, under a second once built, no camera needed
-scripts/render-menu.sh all    # draws the menu in 33 states, light and dark, into dist/menu/{en,fr}/*.png, and checks 14 behaviours
+scripts/render-menu.sh all    # draws the menu in 34 states, light and dark, into dist/menu/{en,fr}/*.png, and checks 24 behaviours
 scripts/measure-menu.sh       # opens the real menu for 20 s with a fake camera: window height, clicks, keyboard; add 27.3 for a recent SDK
 scripts/build-app.sh          # builds and signs dist/Facet.app
 ```
 
 `render-menu.sh` needs no camera and opens nothing on screen. Use it to look at every visual change, in `en` and in `fr`. Its limits: a flat colour instead of the video, and no window. `render-menu.sh all name` draws only the states whose name contains `name`.
 
-`measure-menu.sh` covers what the renders cannot show: run it after any change to a height, a movement, the root of the menu or its keyboard. It has its own bundle id and home folder, touches neither the camera nor the installed app, and works behind a locked screen. It opens the menu with a private AppKit selector, which must stay in `Tools/`. The app must keep the SDK that `swift build` records (14.0): linked with a recent one, the menu draws about 30 images a second during a movement instead of 100. The real video and VoiceOver are checked in the installed app, by the user.
+`measure-menu.sh` covers what the renders cannot show: run it after any change to a height, a movement, the root of the menu or its keyboard. It has its own bundle id and home folder, and touches neither the camera nor the installed app. **Run it with the screen locked**, once without argument and once with `27.3`: with the screen unlocked, its menu does not open, and an icon shows up in the user's menu bar. It opens the menu with a private AppKit selector, which must stay in `Tools/`. The app must keep the SDK that `swift build` records (14.0): linked with a recent one, the menu draws about 30 images a second during a movement instead of 100. The real video and VoiceOver are checked in the installed app, by the user.
 
 ## Where things are
 
@@ -31,7 +31,7 @@ scripts/build-app.sh          # builds and signs dist/Facet.app
 
 ## What the menu must keep
 
-- **`WindowVisibility` as the background of the whole menu.** It tells the app when the menu is open (the camera is only on then) and keeps the window as tall as its content, in the same image. macOS does not do it alone: without it, the whole menu shifts by up to 114 pt when a part closes, and by 25 pt when Cancel and Save appear during a drag.
+- **`WindowVisibility` as the background of the whole menu.** It tells the app when the menu is open (the camera is only on then) and keeps the window as tall as its content, in the same image. macOS does not do it alone: without it, the whole menu shifts by up to 114 pt when a part closes, and by 25 pt when Cancel and Save appear during a drag. It also refreshes what is under the pointer once a pull-down menu closes: without it, the first click on an answer to "Save first?" is lost every other time.
 - **A fixed height for the preview, whole points for the root.** The window takes its size from ideal heights, and a video layer has none.
 - **Shortcuts on visible buttons.** carried only by an item of the preset menu, Command-S had no effect. It sits on Save.
 - **All the states**: camera connected or not, camera access denied, no image, preset edited (`isDirty`), autofocus on or off (off shows the position and Refocus), Auto (sliders show the values but are locked), measuring, refocusing, dismissable notice, mismatch, Opal Composer running.

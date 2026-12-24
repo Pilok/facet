@@ -6,7 +6,6 @@ public enum FocusSearchError: Error, Equatable {
 
 /// Two-pass search for the focus position that maximizes a sharpness measure.
 public enum FocusSearch {
-    public static let defaultRange = 0...255
     static let coarseStep = 16
     static let fineSpan = 16
     static let fineStep = 4
@@ -17,14 +16,14 @@ public enum FocusSearch {
     static let minimumScore = 5.0
 
     /// Every 16 from the start of the range, then its end so the far end is always tried.
-    public static func coarsePositions(in focusRange: ClosedRange<Int> = defaultRange) -> [Int] {
+    public static func coarsePositions(in focusRange: ClosedRange<Int>) -> [Int] {
         var positions = Array(stride(from: focusRange.lowerBound, through: focusRange.upperBound, by: coarseStep))
         if positions.last != focusRange.upperBound { positions.append(focusRange.upperBound) }
         return positions
     }
 
     /// `around` ± 16 in steps of 4, clamped to the focus range, without duplicates.
-    public static func finePositions(around center: Int, in focusRange: ClosedRange<Int> = defaultRange) -> [Int] {
+    public static func finePositions(around center: Int, in focusRange: ClosedRange<Int>) -> [Int] {
         var seen = Set<Int>()
         return stride(from: center - fineSpan, through: center + fineSpan, by: fineStep)
             .map { min(max($0, focusRange.lowerBound), focusRange.upperBound) }
@@ -36,7 +35,7 @@ public enum FocusSearch {
     /// Throws `noContrast` when the best score is close to zero (covered lens, dark room)
     /// or when the best and worst scores are within 10 % of the best.
     /// Any error thrown by `measure` aborts the search and is rethrown.
-    public static func run(in range: ClosedRange<Int> = defaultRange, measure: (Int) async throws -> Double) async throws -> Int {
+    public static func run(in range: ClosedRange<Int>, measure: (Int) async throws -> Double) async throws -> Int {
         var scores: [Int: Double] = [:]
         func best() -> Int {
             scores.max { a, b in a.value < b.value || (a.value == b.value && a.key > b.key) }!.key

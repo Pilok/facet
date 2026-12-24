@@ -186,21 +186,8 @@ public final class FrameGrabber: NSObject, AVCaptureVideoDataOutputSampleBufferD
 
     /// Reads one chroma sample out of four in each direction (one pixel in eight each way).
     private static func histogram(of buffer: CVPixelBuffer) -> ImageHistogram? {
-        CVPixelBufferLockBaseAddress(buffer, .readOnly)
-        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
-        guard CVPixelBufferGetPlaneCount(buffer) == 2,
-              let lumaBase = CVPixelBufferGetBaseAddressOfPlane(buffer, 0),
-              let chromaBase = CVPixelBufferGetBaseAddressOfPlane(buffer, 1) else { return nil }
-        let luma = lumaBase.assumingMemoryBound(to: UInt8.self), lumaRow = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0)
-        let chroma = chromaBase.assumingMemoryBound(to: UInt8.self), chromaRow = CVPixelBufferGetBytesPerRowOfPlane(buffer, 1)
         var histogram = ImageHistogram()
-        for y in stride(from: 0, to: CVPixelBufferGetHeightOfPlane(buffer, 1), by: 4) {
-            for x in stride(from: 0, to: CVPixelBufferGetWidthOfPlane(buffer, 1), by: 4) {
-                let c = chroma + y * chromaRow + x * 2
-                histogram.add(y: luma[2 * y * lumaRow + 2 * x], cb: c[0], cr: c[1])
-            }
-        }
-        return histogram
+        return FrameColors.read(buffer, every: 4) { histogram.add(y: $0, cb: $1, cr: $2) } ? histogram : nil
     }
 }
 

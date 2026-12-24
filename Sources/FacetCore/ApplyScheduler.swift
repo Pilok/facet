@@ -40,10 +40,6 @@ public actor ApplyScheduler {
         return task
     }
 
-    public func request(_ preset: Preset) async -> ApplyOutcome? {
-        await request({ preset })
-    }
-
     /// Applies after a plug-in, then once more `confirmAfter` later: the C1 accepts writes
     /// while it is still booting, then puts its image controls back to factory values.
     /// Any newer request cancels what is left of the sequence.

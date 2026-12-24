@@ -11,7 +11,8 @@
 - Menu bar app for the Opal C1: applies the last-used preset on plug-in, launch and wake, with read-back verification and one retry.
 - Presets: select, live sliders, save, new, rename, delete; JSON store with atomic writes and recovery of unreadable files.
 - Auto mode: keeps the face at a chosen brightness and warmth while the light changes.
-- Live preview and RGB histogram while the menu is open, with the share of the image that is too dark or burnt.
+- Live preview and RGB histogram while the menu is open, with the share of the image that is too dark or burnt, in whole percents.
+- A camera plugged in while the menu is open is left alone for 5 s before its video opens: "The C1 is starting…".
 - Prototype: shadows and highlights sliders, in the preview only.
 - The menu window follows the height of its content when the camera is plugged or unplugged.
 - The menu bar icon leaves with the camera and comes back with it.

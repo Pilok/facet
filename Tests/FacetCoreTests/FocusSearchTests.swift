@@ -8,24 +8,25 @@ private actor Counter {
 }
 
 private struct Busy: Error {}
+private let lens = 0...255
 
 @Test func coarsePositionsCoverFullRange() {
-    #expect(FocusSearch.coarsePositions() == Array(stride(from: 0, through: 240, by: 16)) + [255])
+    #expect(FocusSearch.coarsePositions(in: lens) == Array(stride(from: 0, through: 240, by: 16)) + [255])
 }
 
 @Test func finePositionsAreClamped() {
-    #expect(FocusSearch.finePositions(around: 250) == [234, 238, 242, 246, 250, 254, 255])
-    #expect(FocusSearch.finePositions(around: 0) == [0, 4, 8, 12, 16])
+    #expect(FocusSearch.finePositions(around: 250, in: lens) == [234, 238, 242, 246, 250, 254, 255])
+    #expect(FocusSearch.finePositions(around: 0, in: lens) == [0, 4, 8, 12, 16])
 }
 
 @Test func findsPeakOfSyntheticCurve() async throws {
-    let best = try await FocusSearch.run { x in Double(500 - abs(x - 151)) }
+    let best = try await FocusSearch.run(in: lens) { x in Double(500 - abs(x - 151)) }
     #expect(abs(best - 151) <= 4)
 }
 
 @Test func measuresEachPositionOnce() async throws {
     let seen = PositionLog()
-    _ = try await FocusSearch.run { x in await seen.add(x); return Double(500 - abs(x - 151)) }
+    _ = try await FocusSearch.run(in: lens) { x in await seen.add(x); return Double(500 - abs(x - 151)) }
     let positions = await seen.positions
     #expect(positions.count == Set(positions).count)
     #expect(positions.count <= 17 + 8)
@@ -39,7 +40,7 @@ private actor PositionLog {
 @Test func propagatesDisconnect() async {
     let counter = Counter()
     await #expect(throws: UVCError.disconnected) {
-        _ = try await FocusSearch.run { x in
+        _ = try await FocusSearch.run(in: lens) { x in
             if await counter.next() == 3 { throw UVCError.disconnected }
             return Double(x)
         }
@@ -92,10 +93,10 @@ private actor PositionLog {
 
 @Test func flatSceneIsRefused() async {
     await #expect(throws: FocusSearchError.noContrast) {
-        _ = try await FocusSearch.run { _ in 42 }
+        _ = try await FocusSearch.run(in: lens) { _ in 42 }
     }
     await #expect(throws: FocusSearchError.noContrast) {
-        _ = try await FocusSearch.run { x in 100 + Double(x % 3) }
+        _ = try await FocusSearch.run(in: lens) { x in 100 + Double(x % 3) }
     }
 }
 
@@ -111,13 +112,13 @@ private actor PositionLog {
 /// relative spread is large although there is nothing to focus on.
 @Test func coveredLensIsRefusedDespiteLargeRelativeSpread() async {
     await #expect(throws: FocusSearchError.noContrast) {
-        _ = try await FocusSearch.run { x in x == 16 ? 0.04 : 0.01 }
+        _ = try await FocusSearch.run(in: lens) { x in x == 16 ? 0.04 : 0.01 }
     }
 }
 
 /// Measured on the C1 facing a person: about 445 in focus, 25 to 52 out of focus.
 @Test func realSceneIsAccepted() async throws {
-    let best = try await FocusSearch.run { x in 25 + 420 * exp(-pow(Double(x - 144) / 30, 2)) }
+    let best = try await FocusSearch.run(in: lens) { x in 25 + 420 * exp(-pow(Double(x - 144) / 30, 2)) }
     #expect(best == 144)
 }
 

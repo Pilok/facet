@@ -5,7 +5,8 @@ import IOKit.usb
 import FacetCore
 
 /// Reports camera arrival and removal, and re-reports presence after the Mac wakes.
-/// Callbacks run on the main run loop.
+/// Callbacks run on the main run loop. Once started, keep it for the life of the process:
+/// IOKit holds an unretained pointer to it.
 @MainActor
 public final class DeviceMonitor {
     private let profile: DeviceProfile
@@ -13,7 +14,6 @@ public final class DeviceMonitor {
     private var port: IONotificationPortRef?
     private var arrivedIterator: io_iterator_t = 0
     private var removedIterator: io_iterator_t = 0
-    private var wakeObserver: NSObjectProtocol?
 
     public init(profile: DeviceProfile, onChange: @escaping @MainActor (Bool) -> Void) {
         self.profile = profile
@@ -45,7 +45,7 @@ public final class DeviceMonitor {
         drain(arrivedIterator, connected: true)
         drain(removedIterator, connected: false, report: false)
 
-        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+        _ = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -53,15 +53,6 @@ public final class DeviceMonitor {
                 self.onChange(true)
             }
         }
-    }
-
-    public func stop() {
-        if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
-        wakeObserver = nil
-        if arrivedIterator != 0 { IOObjectRelease(arrivedIterator); arrivedIterator = 0 }
-        if removedIterator != 0 { IOObjectRelease(removedIterator); removedIterator = 0 }
-        if let port { IONotificationPortDestroy(port) }
-        port = nil
     }
 
     private func matching() -> CFDictionary {

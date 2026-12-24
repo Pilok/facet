@@ -5,8 +5,8 @@ macOS menu bar app (Swift 6, SwiftUI `MenuBarExtra`, macOS 14+) for the Opal C1 
 ## Commands
 
 ```bash
-swift test                    # 150 tests, under a second once built, no camera needed
-scripts/render-menu.sh all    # draws the menu in 34 states, light and dark, into dist/menu/{en,fr}/*.png, and checks 24 behaviours
+swift test                    # 155 tests, under a second once built, no camera needed
+scripts/render-menu.sh all    # draws the menu in 35 states, light and dark, into dist/menu/{en,fr}/*.png, and checks 25 behaviours
 scripts/measure-menu.sh       # opens the real menu for 20 s with a fake camera: window height, clicks, keyboard; add 27.3 for a recent SDK
 scripts/build-app.sh          # builds and signs dist/Facet.app
 ```
@@ -24,7 +24,7 @@ scripts/build-app.sh          # builds and signs dist/Facet.app
 | `Sources/Facet/MenuLayout.swift` | What is open, selected or asked in the menu; never saved | Add presentation state here, not in `AppModel` |
 | `Sources/Facet/Motion.swift`, `MenuWindow.swift` | The two movements, the height of the window | Measure before and after with `measure-menu.sh` |
 | `Sources/Facet/Resources/{en,fr}.lproj/Localizable.strings` | Texts; the keys are the English strings | Every new text goes in both |
-| `Sources/Facet/AppModel.swift`, `PreviewModel.swift`, `AppDelegate.swift`, `FacetApp.swift`, `AutoPilot.swift` | State and wiring | Read it, change it only if the view needs new state |
+| `Sources/Facet/AppModel.swift`, `PreviewModel.swift`, `AppDelegate.swift`, `FacetApp.swift`, `AutoPilot.swift`, `DeviceSlot.swift`, `Log.swift` | State and wiring | Read it, change it only if the view needs new state |
 | `Sources/FacetCore`, `Sources/FacetHardware` | Tested logic, camera access | Leave alone |
 | `Tools/RenderMenu` | Fake camera and sample presets for `render-menu.sh` | Add a state there when a design adds one |
 | `Tools/MeasureMenu` | Bench for the real menu | Add a check there for a new gesture or shortcut |

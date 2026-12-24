@@ -66,7 +66,7 @@ Two parts of the menu change height: the histogram (`ExpandingGraph`, 300 ms) an
 
 ## Preview and histogram
 
-`PreviewModel` holds the camera while the menu window is on screen (`WindowVisibility`) and the C1 is connected. One loop opens and closes it, so quick openings never overlap. `CameraLease` opens the session for its first user and closes it after the last: Refocus and the preview share it. The histogram is computed on one frame out of three, on one pixel out of eight in each direction. It also counts the pixels where detail is lost: luma at 15 or less, or any colour at 248 or more. From 1 % of the image, the matching end of the graph turns coral; it is full at 10 %.
+`PreviewModel` holds the camera while the menu window is on screen (`WindowVisibility`) and the C1 is connected. One loop opens and closes it, so quick openings never overlap. If no new frame arrives for 2 s the session is closed and opened again. After a plug-in the loop waits 5 s before it opens the video, and the menu says that the C1 is starting (see `uvc-control-map.md`). `CameraLease` opens the session for its first user and closes it after the last: Refocus and the preview share it. The histogram is computed on one frame out of three, on one pixel out of eight in each direction. It also counts the pixels where detail is lost: luma at 15 or less, or any colour at 248 or more. From 1 % of the image, the matching end of the graph turns coral; it is full at 10 %.
 
 ## Shadows and highlights (prototype)
 
@@ -86,7 +86,17 @@ Brightness moves first, by at most 5 units and half the error at a time, so that
 
 Corrections write only the controls that change, through the camera queue. They never go through a preset change, which would blur the image to restart the autofocus. A write is refused once the user has left Auto. Auto starts again from the target's settings when chosen and after each plug-in; its adjustments are never saved.
 
-Measures and writes are logged as numbers: `log show --last 1h --predicate 'subsystem == "io.github.pilok.facet"'`.
+Measures and corrections are logged as numbers, under the category `auto` (see Logs).
+
+## Logs
+
+`Log.swift` holds the two categories: `camera` (plugged in, unplugged, result of each apply, video on and off) and `auto` (measures, corrections). No preset name and no serial number is written.
+
+```bash
+log show --last 1h --predicate 'subsystem == "io.github.pilok.facet"'
+```
+
+A camera that vanishes from USB was either unplugged or restarted by itself. The kernel tells them apart: a real unplug also logs `IOAccessoryManager` lines, a restart does not.
 
 ## Why the extension unit is off-limits
 
@@ -95,8 +105,6 @@ The Opal C1 exposes a vendor Extension Unit (id 4) whose controls are undocument
 ## Adding a camera
 
 Add a `DeviceProfile` with the USB ids, the VideoControl interface number and a control table (UVC selector codes from the UVC 1.1 tables, ranges from `GET_MIN`/`GET_MAX`). Nothing else depends on the Opal C1.
-
-If no new frame arrives for 2 s the session is closed and opened again.
 
 ## Preset changes
 

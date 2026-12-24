@@ -13,11 +13,11 @@ private actor Calls {
         await calls.record(preset.name)
         return .ok
     }
-    async let first = scheduler.request(Preset(name: "1", values: [:]))
+    async let first = scheduler.request({ Preset(name: "1", values: [:]) })
     try await Task.sleep(for: .milliseconds(10))
-    async let second = scheduler.request(Preset(name: "2", values: [:]))
+    async let second = scheduler.request({ Preset(name: "2", values: [:]) })
     try await Task.sleep(for: .milliseconds(10))
-    async let third = scheduler.request(Preset(name: "3", values: [:]))
+    async let third = scheduler.request({ Preset(name: "3", values: [:]) })
 
     let results = await [first, second, third]
     #expect(results == [nil, nil, .ok])
@@ -30,8 +30,8 @@ private actor Calls {
         await calls.record(preset.name)
         return .ok
     }
-    #expect(await scheduler.request(Preset(name: "a", values: [:])) == .ok)
-    #expect(await scheduler.request(Preset(name: "b", values: [:])) == .ok)
+    #expect(await scheduler.request({ Preset(name: "a", values: [:]) }) == .ok)
+    #expect(await scheduler.request({ Preset(name: "b", values: [:]) }) == .ok)
     #expect(await calls.presets == ["a", "b"])
 }
 

@@ -52,7 +52,7 @@ Settings that the camera resets at power-up (power line filter, white balance au
 
 ## Presets file
 
-`PresetStore.load` says where the library comes from. A damaged file is moved aside as `presets.json.bad-<timestamp>`, then Facet starts from the seed preset. When it cannot be moved, or when the file cannot be read at all (its permissions, for example), the store is blocked: `save` throws until the next launch, because the presets in memory are not the user's. A change that leaves the library as it was writes nothing.
+`PresetStore.load` says where the library comes from. A damaged file is moved aside as `presets.json.bad-<timestamp>`, then Facet starts from the seed preset. When it cannot be moved, or when the file cannot be read at all (its permissions, for example), the store is blocked: `save` throws until the next launch, because the presets in memory are not the user's. A change that leaves the library as it was writes nothing. Every lookup goes by name, so a name used twice in a file edited by hand is numbered when it is read (`PresetLibrary.normalize`).
 
 ## Refocus flow
 

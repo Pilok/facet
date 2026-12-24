@@ -11,6 +11,7 @@
 - Menu bar app for the Opal C1: applies the last-used preset on plug-in, launch and wake, with read-back verification and one retry.
 - Presets: select, live sliders, save, new, rename, delete; JSON store with atomic writes and recovery of unreadable files.
 - A presets file that can be neither read nor moved aside is left as it is: Facet says so and saves nothing until the next launch.
+- Two presets of the same name in an edited presets file: the second one gets a number.
 - Auto mode: keeps the face at a chosen brightness and warmth while the light changes.
 - Live preview and RGB histogram while the menu is open, with the share of the image that is too dark or burnt, in whole percents.
 - A camera plugged in while the menu is open is left alone for 5 s before its video opens: "The C1 is starting…".

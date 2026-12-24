@@ -121,8 +121,16 @@ public struct PresetLibrary: Codable, Equatable, Sendable {
         auto?.selected = true
     }
 
-    /// Repairs a decoded library whose `lastUsed` names no preset.
+    /// Repairs a decoded library, as after an edit by hand: a name used twice gets a number, and
+    /// `lastUsed` names a preset. Written at the next save.
     mutating func normalize() {
+        var taken = Set(presets.map(\.name)), seen: Set<String> = []
+        for i in presets.indices where !seen.insert(presets[i].name).inserted {
+            var number = 2
+            while taken.contains("\(presets[i].name) \(number)") { number += 1 }
+            presets[i].name += " \(number)"
+            taken.insert(presets[i].name)
+        }
         if preset(named: lastUsed) == nil, let first = presets.first { lastUsed = first.name }
     }
 

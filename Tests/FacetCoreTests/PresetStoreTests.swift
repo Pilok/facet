@@ -143,3 +143,24 @@ private let presets = Data("""
     #expect(source == .file)
     #expect(lib.preset(named: "A")?.values == [.focus: 10])
 }
+
+/// Edited by hand: every lookup goes by name, so the second "Day" could be neither chosen nor changed.
+@Test func presetsOfTheSameNameAreNumbered() throws {
+    let dir = tempDir()
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    let json = """
+    {"version": 1, "lastUsed": "Day", "presets": [
+        {"name": "Day", "values": {"focus": 111}}, {"name": "Day", "values": {"focus": 112}}, {"name": "Night", "values": {}},
+        {"name": "Day", "values": {"focus": 113}}, {"name": "Day 2", "values": {"focus": 114}}]}
+    """
+    try Data(json.utf8).write(to: dir.appendingPathComponent("presets.json"))
+    var s = store(in: dir)
+    let (lib, source) = s.load()
+    #expect(source == .file)
+    #expect(lib.presets.map(\.name) == ["Day", "Day 3", "Night", "Day 4", "Day 2"])
+    #expect(lib.presets.map { $0.values[.focus] } == [111, 112, nil, 113, 114])
+    #expect(lib.lastUsed == "Day")
+
+    try s.save(lib)
+    #expect(s.load().library == lib)
+}

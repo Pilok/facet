@@ -21,7 +21,6 @@ struct MenuView: View {
                 if model.connected { SettingsSection(layout: layout, hasImage: preview == .live).inset() }
                 MenuNotices().inset()
                 PresetFooter(layout: layout).inset()
-                if model.connected { ToneSection(preview: model.preview, isOpen: layout.showsTone).inset() }
             }
             .padding(.horizontal, MenuMetrics.margin)
             .padding(.bottom, 12)
@@ -91,7 +90,6 @@ private struct MenuHeader: View {
             Button("Set the Auto target") { model.captureAutoTarget() }
                 .disabled(!canCapture)
                 .help(Text("Auto then keeps your face as bright and as warm as it is now."))
-            Toggle("Try shadows and highlights", isOn: $layout.showsTone).disabled(!model.connected)
             Divider()
             Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
             Button("Quit Facet") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")

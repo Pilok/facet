@@ -5,8 +5,8 @@ macOS menu bar app (Swift 6, SwiftUI `MenuBarExtra`, macOS 14+) for the Opal C1 
 ## Commands
 
 ```bash
-swift test                    # 155 tests, under a second once built, no camera needed
-scripts/render-menu.sh all    # draws the menu in 35 states, light and dark, into dist/menu/{en,fr}/*.png, and checks 25 behaviours
+swift test                    # 148 tests, under a second once built, no camera needed
+scripts/render-menu.sh all    # draws the menu in 33 states, light and dark, into dist/menu/{en,fr}/*.png, and checks 25 behaviours
 scripts/measure-menu.sh       # opens the real menu for 20 s with a fake camera: window height, clicks, keyboard; add 27.3 for a recent SDK
 scripts/build-app.sh          # builds and signs dist/Facet.app
 ```
@@ -40,8 +40,6 @@ scripts/build-app.sh          # builds and signs dist/Facet.app
 - **`AppModel` is an `ObservableObject`, `PreviewModel` another one.** The preview publishes several times a second: observe it only in the small views that need it, or the whole menu is redrawn each time.
 - **`iconInserted` in `FacetApp`** only lets real changes through. A plain `$model.iconVisible` binding loops for ever and takes a full core.
 - **Histogram**: coral ends from 1 % of the image, full at 10 %. These thresholds were validated by the user.
-
-"Shadows" and "Highlights" (`ToneSection`, off until asked for in the grid menu) are a trial that may be removed: a design must work without them.
 
 ## Camera safety, no exception
 

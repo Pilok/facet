@@ -4,7 +4,6 @@
 "Show all settings" = "Afficher tous les réglages";
 "Set the Auto target" = "Définir la cible Auto";
 "Auto then keeps your face as bright and as warm as it is now." = "Auto garde ensuite ton visage aussi lumineux et de la même teinte que maintenant.";
-"Try shadows and highlights" = "Essai des ombres et hautes lumières";
 "Launch at login" = "Lancer à l’ouverture de session";
 "Quit Facet" = "Quitter Facet";
 
@@ -78,9 +77,3 @@
 "Autofocus" = "Autofocus";
 "Refocus" = "Refaire le point";
 "Auto adjusts light and white balance. Click Auto to take over again." = "Auto ajuste la lumière et la balance des blancs. Clique sur Auto pour reprendre la main.";
-
-/* Shadows and highlights trial */
-"Trial: only visible in this preview." = "Essai : visible seulement dans cet aperçu.";
-"Reset" = "Réinitialiser";
-"Shadows" = "Ombres";
-"Highlights" = "Hautes lumières";

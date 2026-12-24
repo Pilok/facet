@@ -17,7 +17,6 @@ final class MenuLayout: ObservableObject {
     @Published var light = false
     /// The setting shown when the list is closed.
     @Published var selected: ControlID = .exposure
-    @Published var showsTone = false
     @Published private(set) var showsList = false
     @Published private(set) var showsGraph = false
     /// The question asked at the bottom of the menu, and the name typed there.

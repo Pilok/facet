@@ -68,10 +68,6 @@ Two parts of the menu change height: the histogram (`ExpandingGraph`, 300 ms) an
 
 `PreviewModel` holds the camera while the menu window is on screen (`WindowVisibility`) and the C1 is connected. One loop opens and closes it, so quick openings never overlap. If no new frame arrives for 2 s the session is closed and opened again. After a plug-in the loop waits 5 s before it opens the video, and the menu says that the C1 is starting (see `uvc-control-map.md`). `CameraLease` opens the session for its first user and closes it after the last: Refocus and the preview share it. The histogram is computed on one frame out of three, on one pixel out of eight in each direction. It also counts the pixels where detail is lost: luma at 15 or less, or any colour at 248 or more. From 1 % of the image, the matching end of the graph turns coral; it is full at 10 %.
 
-## Shadows and highlights (prototype)
-
-The C1 has no such control, so `ToneCurve` (pure, tested) changes the image on the Mac: a rising luma curve with black and white fixed, and colour scaled with the light, at most twice. `ToneFilter` applies it to whole 1080p frames (about 1 ms each). The result covers the preview and feeds the histogram. Focus, face measures and other apps keep the camera's own image, and nothing is saved. Sending it to other apps needs a virtual camera; `ToneFilter` is written to be reused there.
-
 ## Auto mode
 
 The target is a `Look` (mean luma, and log2 of red over blue, on the middle of the largest face) stored with a copy of the settings it was measured with, in the optional `auto` field of `presets.json`. The file version stays 1, so older files load.
@@ -93,10 +89,10 @@ Measures and corrections are logged as numbers, under the category `auto` (see L
 `Log.swift` holds the two categories: `camera` (plugged in, unplugged, result of each apply, video on and off) and `auto` (measures, corrections). No preset name and no serial number is written.
 
 ```bash
-log show --last 1h --predicate 'subsystem == "io.github.pilok.facet"'
+/usr/bin/log show --last 1h --predicate 'subsystem == "io.github.pilok.facet"'
 ```
 
-A camera that vanishes from USB was either unplugged or restarted by itself. The kernel tells them apart: a real unplug also logs `IOAccessoryManager` lines, a restart does not.
+A camera that vanishes from USB was either unplugged or restarted by itself. The kernel tells them apart: at a real unplug the USB-C port logs `Clearing connection UUID`, then `Incrementing connection count` when the cable comes back; at a restart it logs neither. These lines need `--info`. The full path matters: in zsh, `log` alone is a shell built-in.
 
 ## Why the extension unit is off-limits
 

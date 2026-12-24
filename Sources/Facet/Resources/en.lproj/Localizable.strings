@@ -4,7 +4,6 @@
 "Show all settings" = "Show all settings";
 "Set the Auto target" = "Set the Auto target";
 "Auto then keeps your face as bright and as warm as it is now." = "Auto then keeps your face as bright and as warm as it is now.";
-"Try shadows and highlights" = "Try shadows and highlights";
 "Launch at login" = "Launch at login";
 "Quit Facet" = "Quit Facet";
 
@@ -78,9 +77,3 @@
 "Autofocus" = "Autofocus";
 "Refocus" = "Refocus";
 "Auto adjusts light and white balance. Click Auto to take over again." = "Auto adjusts light and white balance. Click Auto to take over again.";
-
-/* Shadows and highlights trial */
-"Trial: only visible in this preview." = "Trial: only visible in this preview.";
-"Reset" = "Reset";
-"Shadows" = "Shadows";
-"Highlights" = "Highlights";

@@ -53,7 +53,7 @@ On the Opal C1, `GET_DEF` (0x87) on a Processing Unit control has a side effect:
 
 The camera accepts writes a few milliseconds after it appears, then puts its Processing Unit controls back to factory values within the next second; focus is kept. A preset applied that early is lost. Facet waits 800 ms, applies, and applies once more 3 s later.
 
-Opening the video that early may also make the camera restart. Seen once, with the menu open during the plug-in: video opened 0.5 s after the camera appeared, six frames received, then the C1 left USB by itself 2.6 s later and came back after 13 s. Plugged in with the menu closed (six times), it never did. Facet now waits 5 s before opening the video. One occurrence only: the cause is not proven.
+Opening the video that early may also make the camera restart. Seen once, with the menu open during the plug-in: video opened 0.5 s after the camera appeared, six frames received, then the C1 left USB by itself 2.6 s later and came back after 13 s. Plugged in with the menu closed (six times), it never did. Facet now waits 5 s before opening the video. With this wait, two plug-ins with the menu open kept their video until it was closed by hand. The restart was seen only once, so the cause is not proven.
 
 ## The camera's autofocus
 

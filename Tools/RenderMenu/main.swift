@@ -97,7 +97,6 @@ MainActor.assumeIsolated {
         stage.layout.toggleList(); stage.layout.toggleGraph()
         for control in ControlID.allCases { stage.layout.selected = control }
         stage.layout.selected = .exposure
-        stage.layout.showsTone = true; stage.layout.showsTone = false
         stage.layout.light.toggle(); stage.layout.light.toggle()
         wait(0.3)
         check("changing what the menu shows writes nothing to the camera", FakeCamera.writes == before && !stage.model.isDirty)
@@ -239,8 +238,6 @@ MainActor.assumeIsolated {
     state("room", setup: .init(scene: .room))
     state("backlight", setup: .init(scene: .backlight))
     state("backlight-histogram", setup: .init(scene: .backlight)) { $0.layout.toggleGraph() }
-    state("trial") { $0.layout.showsTone = true; $0.model.preview.tone = Tone(shadows: 30, highlights: -20) }
-    state("trial-folded") { $0.model.preview.tone = Tone(shadows: 30, highlights: -20) }
     MenuMetrics.screenMargin = (NSScreen.main?.visibleFrame.height ?? 758) - 560
     state("short-screen") { $0.layout.toggleList(); $0.layout.toggleGraph() }
 

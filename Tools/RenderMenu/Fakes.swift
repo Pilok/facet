@@ -85,7 +85,6 @@ public final class FrameGrabber: @unchecked Sendable {
     public func stop() async { await lease.release() }
     public func nextFrame() async throws -> GrayImage { GrayImage(width: 1, height: 1, pixels: [0]) }
     public func faceLook() async throws -> Look? { FakeCamera.setup.hasFace ? Look(luma: 121, warmth: 0.07) : nil }
-    public func setTone(_ tone: Tone) {}
 
     /// Mid tones. A window burns 4 % of the image; against the light, 12 % is lost in black as well.
     public var histogram: ImageHistogram? {
@@ -100,7 +99,6 @@ public final class FrameGrabber: @unchecked Sendable {
         return histogram
     }
 
-    @MainActor public func makeToneLayer() -> AVSampleBufferDisplayLayer { AVSampleBufferDisplayLayer() }
     @MainActor public func makePreviewLayer() -> AVCaptureVideoPreviewLayer {
         let layer = AVCaptureVideoPreviewLayer()
         layer.backgroundColor = CGColor(red: 0.35, green: 0.45, blue: 0.5, alpha: 1)

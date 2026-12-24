@@ -12,7 +12,6 @@ public final class IOKitUVCDevice: UVCDevice, @unchecked Sendable {
 
     private static let getCur: UInt8 = 0x81
     private static let setCur: UInt8 = 0x01
-    private static let extensionUnitID: UInt8 = 4
 
     private let lock = NSLock()
     private let plugIn: UnsafeMutablePointer<UnsafeMutablePointer<IOCFPlugInInterface>?>
@@ -72,8 +71,8 @@ public final class IOKitUVCDevice: UVCDevice, @unchecked Sendable {
     }
 
     private func request(_ spec: ControlSpec, type: UInt8, request: UInt8, buffer: inout [UInt8]) throws -> Int {
-        // Hard guard: the vendor extension unit is never addressed.
-        guard spec.unitID != Self.extensionUnitID else { throw UVCError.unsupported }
+        // Hard guard, first: no other unit is ever addressed, the vendor's least of all.
+        guard UVCUnitKind.isReachable(spec.unitID) else { throw UVCError.unsupported }
         let wValue = UInt16(spec.selector) << 8
         let wIndex = UInt16(spec.unitID) << 8 | UInt16(interfaceNumber)
         return try lock.withLock {

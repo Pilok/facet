@@ -43,7 +43,7 @@ scripts/build-app.sh          # builds and signs dist/Facet.app
 
 ## Camera safety, no exception
 
-- Never send any request to Extension Unit 4 (undocumented, could damage the camera).
+- Never send any request to Extension Unit 4 (undocumented, could damage the camera). `IOKitUVCDevice` only lets units 1 and 3 through (`UVCUnitKind.isReachable`): never widen that list without the user's go.
 - Never send `GET_DEF`: on the C1 it writes the factory value.
 - Every write goes through `ApplyScheduler`. Never open a second camera handle or a second video session.
 - Never derive a UVC selector from a `bmControls` bit index.

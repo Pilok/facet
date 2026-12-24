@@ -39,7 +39,7 @@ The vendor app was running and the camera was polled once every 300 ms for all C
 
 ## Why the extension unit is off-limits
 
-Unit 4 is a vendor Extension Unit with 64 controls whose meaning is not documented. Writing to it could change the camera's firmware state in ways that are hard to undo. Facet never sends a request to it, and the IOKit layer refuses any request addressed to unit 4.
+Unit 4 is a vendor Extension Unit with 64 controls whose meaning is not documented. Writing to it could change the camera's firmware state in ways that are hard to undo. Facet never sends a request to it, and the IOKit layer refuses any request that is not addressed to unit 1 or 3.
 
 ## Never send GET_DEF
 

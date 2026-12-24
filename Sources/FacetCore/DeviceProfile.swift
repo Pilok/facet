@@ -8,6 +8,10 @@ public enum ControlID: String, Codable, CaseIterable, Sendable {
 /// The two UVC unit kinds Facet talks to. Extension units are deliberately absent.
 public enum UVCUnitKind: Sendable {
     case cameraTerminal, processingUnit
+
+    /// The last check before a request leaves for the camera, whatever the profile says: Camera
+    /// Terminal 1 and Processing Unit 3, nothing else. Unit 4 of the C1 is a vendor Extension Unit.
+    public static func isReachable(_ unitID: UInt8) -> Bool { unitID == 1 || unitID == 3 }
 }
 
 /// One UVC control: where it lives on the device and which raw values it accepts.

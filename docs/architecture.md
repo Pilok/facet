@@ -38,7 +38,9 @@ flowchart LR
 
 ## One camera queue
 
-Every write to the camera (preset apply, slider move, refocus) goes through `ApplyScheduler`, which runs one item at a time on a single camera handle. Nothing ever overlaps an apply, and the preset is read when its write runs, so the latest choice wins.
+Every write to the camera (preset apply, slider move, refocus) goes through `ApplyScheduler`, which runs one item at a time on a single camera handle. Nothing ever overlaps an apply, and the preset is read when its write runs, so the latest choice wins. A setting being dragged has one write waiting at most (`latest`), which takes the last value.
+
+Each USB request is given up after 1 s (`IOKitUVCDevice.requestTimeout`; the C1 answers in 1 to 2 ms). A timeout counts as a disconnection: the work under way stops at that request, the handle is opened again for the next one, and the menu says that the C1 is not responding, with Reapply. In the log, a `disconnected` write without an `unplugged` line is such a camera.
 
 ## Apply flow
 

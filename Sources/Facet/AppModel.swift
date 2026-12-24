@@ -315,7 +315,7 @@ final class AppModel: ObservableObject {
 
     /// Live write from a slider. The value goes to the camera and into the working
     /// preset; the saved preset only changes on Save. The write reads the latest value
-    /// when it runs, so a fast drag ends on the slider's final position.
+    /// when it runs, so a fast drag ends on the slider's final position, in a few writes.
     func set(_ id: ControlID, raw: Int) {
         guard let spec = profile.spec(id), !isBusy, !isAuto else { return }
         let value = Conversions.clamp(raw, to: spec)
@@ -326,11 +326,11 @@ final class AppModel: ObservableObject {
         let slot = self.slot
         Task {
             do {
-                try await scheduler.exclusive {
+                let wasWritten = try await scheduler.latest(id) {
                     guard let latest = await MainActor.run(body: { self.working.values[id] }) else { return }
                     try slot.write(spec, value: latest)
                 }
-                writeSucceeded()
+                if wasWritten { writeSucceeded() }
             } catch UVCError.disconnected {
                 slot.reset()
                 applied(.disconnected)

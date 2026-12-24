@@ -14,6 +14,7 @@ final class FakeDevice: UVCDevice, @unchecked Sendable {
     /// Control → auto mode that makes the device refuse writes to it while non-zero.
     private let lockedWhileAuto: [ControlID: ControlID]
     private var _writes: [(spec: ControlSpec, value: Int)] = []
+    private var _unanswered = 0
 
     init(dropWrites: Set<Int> = [], dropFirstWriteFor: Set<ControlID> = [], ignoreWritesFor: Set<ControlID> = [], failWritesFor: Set<ControlID> = [], disconnectAfterWrites: Int? = nil, initial: [ControlID: Int] = [:], lockedWhileAuto: [ControlID: ControlID] = [:]) {
         self.dropWrites = dropWrites
@@ -26,6 +27,8 @@ final class FakeDevice: UVCDevice, @unchecked Sendable {
     }
 
     var writes: [(spec: ControlSpec, value: Int)] { lock.withLock { _writes } }
+    /// Requests sent once the camera was gone. Each one costs a full timeout when it hangs.
+    var unanswered: Int { lock.withLock { _unanswered } }
     func value(_ id: ControlID) -> Int? { lock.withLock { values[id] } }
     func writeCount(_ id: ControlID) -> Int { writes.filter { $0.spec.id == id }.count }
 
@@ -36,14 +39,14 @@ final class FakeDevice: UVCDevice, @unchecked Sendable {
 
     func read(_ spec: ControlSpec) throws -> Int {
         try lock.withLock {
-            if isDisconnected { throw UVCError.disconnected }
+            if isDisconnected { _unanswered += 1; throw UVCError.disconnected }
             return values[spec.id] ?? spec.range.lowerBound
         }
     }
 
     func write(_ spec: ControlSpec, value: Int) throws {
         try lock.withLock {
-            if isDisconnected { throw UVCError.disconnected }
+            if isDisconnected { _unanswered += 1; throw UVCError.disconnected }
             _writes.append((spec, value))
             if dropWrites.contains(_writes.count) { return }
             if failing.contains(spec.id) { throw UVCError.requestFailed(-536870212) }

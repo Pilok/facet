@@ -8,18 +8,24 @@ import FacetCore
 public final class IOKitUVCDevice: UVCDevice, @unchecked Sendable {
     private static var userClientType: CFUUID { CFUUIDCreateFromString(nil, "9dc7b780-9ec0-11d4-a54f-000a27052861" as CFString)! }
     private static var plugInInterface: CFUUID { CFUUIDCreateFromString(nil, "C244E858-109C-11D4-91D4-0050E4C6426F" as CFString)! }
-    private static var deviceInterface: CFUUID { CFUUIDCreateFromString(nil, "5c8187d0-9ef3-11d4-8b45-000a27052861" as CFString)! }
+    /// Version 182, the first one with `DeviceRequestTO`. It goes with the type of `device`: change both together.
+    private static var deviceInterface: CFUUID { CFUUIDCreateFromString(nil, "152fc496-4891-11d5-9d52-000a27801e86" as CFString)! }
 
     private static let getCur: UInt8 = 0x81
     private static let setCur: UInt8 = 0x01
+    /// In ms. The C1 answers in 1 to 2 ms. Without a limit of our own, a camera that hangs would
+    /// keep the queue, and so every later write, waiting.
+    static let requestTimeout: UInt32 = 1000
+    /// `kIOUSBTransactionTimeout`, a macro that Swift does not import.
+    private static let transactionTimeout = IOReturn(bitPattern: 0xE000_4051)
 
     private let lock = NSLock()
     private let plugIn: UnsafeMutablePointer<UnsafeMutablePointer<IOCFPlugInInterface>?>
-    private let device: UnsafeMutablePointer<UnsafeMutablePointer<IOUSBDeviceInterface>?>
+    private let device: UnsafeMutablePointer<UnsafeMutablePointer<IOUSBDeviceInterface182>?>
     private let interfaceNumber: UInt8
 
     private init(plugIn: UnsafeMutablePointer<UnsafeMutablePointer<IOCFPlugInInterface>?>,
-                 device: UnsafeMutablePointer<UnsafeMutablePointer<IOUSBDeviceInterface>?>,
+                 device: UnsafeMutablePointer<UnsafeMutablePointer<IOUSBDeviceInterface182>?>,
                  interfaceNumber: UInt8) {
         self.plugIn = plugIn
         self.device = device
@@ -52,7 +58,7 @@ public final class IOKitUVCDevice: UVCDevice, @unchecked Sendable {
             IODestroyPlugInInterface(plugIn)
             throw UVCError.unsupported
         }
-        let device = raw.assumingMemoryBound(to: UnsafeMutablePointer<IOUSBDeviceInterface>?.self)
+        let device = raw.assumingMemoryBound(to: UnsafeMutablePointer<IOUSBDeviceInterface182>?.self)
         return IOKitUVCDevice(plugIn: plugIn, device: device, interfaceNumber: profile.videoControlInterface)
     }
 
@@ -78,9 +84,10 @@ public final class IOKitUVCDevice: UVCDevice, @unchecked Sendable {
         return try lock.withLock {
             guard let vtable = device.pointee?.pointee else { throw UVCError.disconnected }
             let (kr, done) = buffer.withUnsafeMutableBytes { bytes -> (IOReturn, Int) in
-                var req = IOUSBDevRequest(bmRequestType: type, bRequest: request, wValue: wValue, wIndex: wIndex,
-                                          wLength: UInt16(bytes.count), pData: bytes.baseAddress, wLenDone: 0)
-                let kr = vtable.DeviceRequest(device, &req)
+                var req = IOUSBDevRequestTO(bmRequestType: type, bRequest: request, wValue: wValue, wIndex: wIndex,
+                                            wLength: UInt16(bytes.count), pData: bytes.baseAddress, wLenDone: 0,
+                                            noDataTimeout: Self.requestTimeout, completionTimeout: Self.requestTimeout)
+                let kr = vtable.DeviceRequestTO(device, &req)
                 return (kr, Int(req.wLenDone))
             }
             guard kr == kIOReturnSuccess else { throw Self.map(kr) }
@@ -88,9 +95,12 @@ public final class IOKitUVCDevice: UVCDevice, @unchecked Sendable {
         }
     }
 
+    /// A timeout counts as a disconnection: it stops the work under way at the first request without
+    /// an answer, and the menu says that the C1 is not responding.
     static func map(_ kr: IOReturn) -> UVCError {
         switch kr {
-        case kIOReturnNoDevice, kIOReturnNotResponding, kIOReturnNotAttached, kIOReturnAborted, kIOReturnOffline:
+        case kIOReturnNoDevice, kIOReturnNotResponding, kIOReturnNotAttached, kIOReturnAborted, kIOReturnOffline,
+             kIOReturnTimeout, transactionTimeout:
             return .disconnected
         default:
             return .requestFailed(kr)

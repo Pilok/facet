@@ -30,6 +30,7 @@ Also present and not used: Hue (PU 0x06, −180...180), Gain (PU 0x04, 100...160
 - **Power-up state**: white balance auto and focus auto are on, the power line filter is off (0), every image control is at its default. Settings are lost on unplug, which is why Facet re-applies a preset on every arrival.
 - **Auto modes lock manual controls**: while White Balance Temperature Auto is 1, `SET_CUR` on White Balance Temperature stalls (and `GET_CUR` fails); same for Focus Auto and Focus Absolute. Facet switches the auto mode off first, which is why the auto modes come before their manual control in the profile.
 - **Writes while streaming**: accepted while another app (Photo Booth) streams the camera.
+- **Answer time**: 1 to 2 ms. Facet gives up on a request after 1 s. A camera that hangs in the middle of a request has not been reproduced: that path is only tested on a fake one.
 - **Focus read-back**: `GET_CUR` on Focus Absolute returns the requested value immediately after `SET_CUR`.
 - **Selectors**: the order of the `bmControls` bits in the Processing Unit descriptor does not follow the selector codes. Selectors above come from the UVC 1.1 tables, never from a bit index.
 

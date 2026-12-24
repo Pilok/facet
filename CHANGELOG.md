@@ -7,7 +7,7 @@
 - Precise scales: drag, click, arrow keys, or hold Shift for a tenth of the speed.
 - Unsaved changes show Cancel and Save under the settings; Command-S saves. Choosing another preset or Auto asks whether to save them first. New, Rename and Delete ask in the menu itself; Escape cancels.
 - The grid menu holds the light mode, the list, the Auto target, launch at login and Quit.
-- "The C1 is not responding" has its own alert, with Reapply.
+- "The C1 is not responding" has its own alert, with Reapply. A camera that hangs is given up after 1 s: it no longer blocks Facet until the next launch.
 - Menu bar app for the Opal C1: applies the last-used preset on plug-in, launch and wake, with read-back verification and one retry.
 - Presets: select, live sliders, save, new, rename, delete; JSON store with atomic writes and recovery of unreadable files.
 - Auto mode: keeps the face at a chosen brightness and warmth while the light changes.

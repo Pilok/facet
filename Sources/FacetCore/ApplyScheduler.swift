@@ -12,6 +12,8 @@ public actor ApplyScheduler {
     private var generation = 0
     private var tail: Task<Void, Never>?
     private var bootingUntil: ContinuousClock.Instant?
+    /// Settings with a `latest` write waiting for its turn.
+    private var waiting: Set<ControlID> = []
 
     public init(settle: Duration, apply: @escaping @Sendable (Preset) async -> ApplyOutcome) {
         self.settle = settle
@@ -81,6 +83,20 @@ public actor ApplyScheduler {
     public func exclusive<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) async throws -> T {
         try await enqueue(work).value
     }
+
+    /// `exclusive` for a setting being dragged: `work` reads the value when it runs. Returns false,
+    /// without running it, when a write of the same setting is still waiting, since that one will
+    /// take the new value. Behind a camera that hangs, a drag then costs one timeout, not dozens.
+    public func latest(_ id: ControlID, _ work: @escaping @Sendable () async throws -> Void) async throws -> Bool {
+        guard waiting.insert(id).inserted else { return false }
+        try await enqueue {
+            await self.starts(id)
+            try await work()
+        }.value
+        return true
+    }
+
+    private func starts(_ id: ControlID) { waiting.remove(id) }
 
     private func enqueue<T: Sendable>(_ work: @escaping @Sendable () async throws -> T) -> Task<T, Error> {
         let previous = tail

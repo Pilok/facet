@@ -52,6 +52,14 @@ private var seedPreset: Preset {
     #expect(device.writes.count == 2)
 }
 
+/// A camera that hangs answers each request with a timeout of a second: one is enough.
+@Test(arguments: [0, 1, 5])
+func stopsAtTheFirstRequestWithoutAnAnswer(writes: Int) {
+    let device = FakeDevice(disconnectAfterWrites: writes)
+    #expect(ApplyEngine.apply(seedPreset, profile: profile, to: device) == .disconnected)
+    #expect(device.unanswered == 1)
+}
+
 @Test func neverWritesUnit4() {
     let device = FakeDevice(dropFirstWriteFor: Set(ControlID.allCases))
     _ = ApplyEngine.apply(seedPreset, profile: profile, to: device)

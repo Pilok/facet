@@ -186,3 +186,32 @@ private actor Outcomes {
     await change
     #expect(await log.lines == ["apply", "follow-up", "quit"])
 }
+
+/// Dragging a scale asks for dozens of writes. Behind a camera that hangs, each would wait for its own timeout.
+@Test func aDragLeavesOneWriteWaitingWithTheLastValue() async throws {
+    let calls = Calls()
+    let box = Box("0")
+    let scheduler = ApplyScheduler(settle: .zero) { _ in .ok }
+    async let slow: Void = scheduler.exclusive { try await Task.sleep(for: .milliseconds(80)) }
+    try await Task.sleep(for: .milliseconds(20))
+    let drag = (1...20).map { step in
+        box.name = "\(step)"
+        return Task { try await scheduler.latest(.brightness) { await calls.record(box.name) } }
+    }
+    async let other = scheduler.latest(.contrast) { await calls.record("contrast") }
+    var written = 0
+    for task in drag where try await task.value { written += 1 }
+    #expect(try await other)
+    try await slow
+    #expect(written == 1)
+    #expect(await calls.presets.sorted() == ["20", "contrast"])
+
+    #expect(try await scheduler.latest(.brightness) { await calls.record("after") })
+    #expect(await calls.presets.last == "after")
+}
+
+@Test func aFailedWriteDoesNotBlockTheNextOne() async throws {
+    let scheduler = ApplyScheduler(settle: .zero) { _ in .ok }
+    await #expect(throws: UVCError.disconnected) { try await scheduler.latest(.brightness) { throw UVCError.disconnected } }
+    #expect(try await scheduler.latest(.brightness) {})
+}

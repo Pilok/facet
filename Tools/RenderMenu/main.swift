@@ -30,9 +30,9 @@ MainActor.assumeIsolated {
         init(_ sample: Data, at file: URL, setup: FakeCamera.Setup, connected: Bool) {
             try! sample.write(to: file)
             FakeCamera.setup = setup
+            FakeCamera.setup.isPresent = connected
             model = AppModel()
             model.menuVisibilityChanged(true)
-            if connected { DeviceMonitor.current!.onChange(true) }
         }
     }
 
@@ -210,6 +210,10 @@ MainActor.assumeIsolated {
     state("no-image", setup: .init(video: .busy))
     state("starting", setup: .init(video: .starting))
     state("disconnected", connected: false)
+    state("plugged-in", connected: false) { stage in
+        DeviceMonitor.current!.onChange(true); wait(1)
+        check("a camera just plugged in is not opened while it boots", stage.model.preview.state == .booting)
+    }
 
     // Presets.
     state("new-preset") { $0.layout.ask(.new, name: "Studio") }

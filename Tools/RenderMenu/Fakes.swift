@@ -14,6 +14,8 @@ public final class FakeCamera: @unchecked Sendable {
         public var refused: Set<ControlID>
         /// Plugged in, but nobody answers.
         public var isSilent = false
+        /// There before Facet starts.
+        public var isPresent = true
         public init(video: Video = .live, scene: Scene = .window, hasFace: Bool = true, refused: Set<ControlID> = []) {
             self.video = video
             self.scene = scene
@@ -55,7 +57,7 @@ public enum CameraActivity {
         self.onChange = onChange
         Self.current = self
     }
-    public func start() {}
+    public func start() { if FakeCamera.setup.isPresent { onChange(true) } }
 }
 
 public final class IOKitUVCDevice: UVCDevice, @unchecked Sendable {

@@ -170,7 +170,6 @@ extension AppDelegate {
     static func run() async {
         setbuf(stdout, nil)
         await wait(400)
-        DeviceMonitor.current!.onChange(true)
         await openMenu()
         guard window != nil else { check("the menu opens", false); return finish() }
         for light in [false, true] {

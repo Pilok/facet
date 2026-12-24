@@ -16,14 +16,13 @@ final class AppModel: ObservableObject {
     /// Lens settle time per focus step during Refocus. Measured on the C1: 60 ms finds the
     /// same position as 120 ms, in 2.5 s instead of 4 s.
     nonisolated static let refocusSettle: Duration = .milliseconds(60)
-
     /// Time for the lens to reach the blurred position that makes the autofocus run again.
     nonisolated static let autofocusRestartSettle: Duration = .milliseconds(300)
 
+    /// The icon stays this long without the camera, once the menu is closed: enough for a quick replug.
+    nonisolated static let iconDelay: Duration = .seconds(5)
     /// Wait before auto mode measures: the image right after a preset change, and after a
     /// plug-in the second apply (`arrivalSettle` + `arrivalConfirm`).
-    /// Without the camera, once the menu is closed. Long enough for a quick replug.
-    nonisolated static let iconDelay: Duration = .seconds(5)
     nonisolated static let autoSettle: Duration = .milliseconds(1500)
     nonisolated static let autoArrivalSettle: Duration = .seconds(5)
 
@@ -58,8 +57,8 @@ final class AppModel: ObservableObject {
     private var observers: [NSObjectProtocol] = []
     private var autoTask: Task<Void, Never>?
     private var autoRun = 0
-    /// Read with: log show --last 1h --predicate 'subsystem == "io.github.pilok.facet"'
-    private let autoLog = Logger(subsystem: "io.github.pilok.facet", category: "auto")
+    /// False while the camera that was there before Facet is reported.
+    private var hasLaunched = false
 
     init() {
         defer { AppDelegate.model = self }
@@ -81,6 +80,7 @@ final class AppModel: ObservableObject {
         let monitor = DeviceMonitor(profile: profile) { [weak self] connected in self?.deviceChanged(connected) }
         self.monitor = monitor
         monitor.start()
+        hasLaunched = true
         updateIcon()
     }
 
@@ -134,6 +134,7 @@ final class AppModel: ObservableObject {
     }
 
     private func applied(_ outcome: ApplyOutcome) {
+        Logger.camera.notice("write: \(String(describing: outcome), privacy: .public)")
         status.applied(outcome)
         isUnreachable = connected && outcome == .disconnected
     }
@@ -155,6 +156,9 @@ final class AppModel: ObservableObject {
     }
 
     private func deviceChanged(_ isConnected: Bool) {
+        let isPluggedIn = isConnected && !connected && hasLaunched
+        Logger.camera.notice("\(isPluggedIn ? "plugged in" : isConnected ? "present" : "unplugged", privacy: .public)")
+        if isPluggedIn { preview.cameraPluggedIn() }
         status.connectionChanged(isConnected)
         isUnreachable = false
         slot.reset()
@@ -307,7 +311,7 @@ final class AppModel: ObservableObject {
 
     private func acceptsAuto(_ run: Int) -> Bool { isAuto && run == autoRun && connected && !composerIsRunning }
 
-    func logAuto(_ message: String) { autoLog.notice("\(message, privacy: .public)") }
+    func logAuto(_ message: String) { Logger.auto.notice("\(message, privacy: .public)") }
 
     // MARK: Settings
 

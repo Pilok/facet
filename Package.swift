@@ -17,6 +17,6 @@ let package = Package(
         .executableTarget(name: "Facet", dependencies: ["FacetCore", "FacetHardware"], exclude: ["Resources"]),
         .testTarget(name: "FacetCoreTests", dependencies: ["FacetCore"]),
         // `motion.csv` is read from the sources.
-        .testTarget(name: "FacetTests", dependencies: ["Facet", "FacetCore"], exclude: ["motion.csv"]),
+        .testTarget(name: "FacetTests", dependencies: ["Facet", "FacetCore", "FacetHardware"], exclude: ["motion.csv"]),
     ]
 )

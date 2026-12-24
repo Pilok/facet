@@ -36,7 +36,7 @@ struct PreviewSection: View {
     /// Kept while the camera starts, without figures: the menu must not grow each time it opens.
     private var hasHistogram: Bool {
         switch preview.state {
-        case .off, .starting, .live: true
+        case .off, .booting, .starting, .live: true
         case .denied, .busy: false
         }
     }
@@ -48,9 +48,16 @@ struct PreviewSection: View {
         switch preview.state {
         case .denied: message("Allow Facet in System Settings › Privacy & Security › Camera.", icon: "lock", color: signal)
         case .busy: message("No image. Trying again…", icon: "video.slash", color: signal)
-        case .off, .starting, .live: ProgressView().controlSize(.small).colorScheme(.dark)
+        case .booting:
+            VStack(spacing: 10) {
+                spinner
+                Text("The C1 is starting…").foregroundStyle(.white)
+            }
+        case .off, .starting, .live: spinner
         }
     }
+
+    private var spinner: some View { ProgressView().controlSize(.small).colorScheme(.dark) }
 
     private func message(_ text: LocalizedStringKey, icon: String, color: Color) -> some View {
         VStack(spacing: 10) {
@@ -110,11 +117,11 @@ struct HistogramButton: View {
         .frame(width: 83, alignment: Alignment(horizontal: alignment, vertical: .center))
     }
 
-    /// On the exact share: 0.99 % is shown as 1.0 % and stays quiet.
+    /// On the exact share. `text` rounds down, so the alert and "1 %" come together.
     nonisolated static func isAlert(_ share: Double?) -> Bool { (share ?? 0) >= alertShare }
 
     nonisolated static func text(_ share: Double?) -> String {
-        share.map { $0.formatted(.percent.precision(.fractionLength(1))) } ?? "-"
+        share.map { $0.formatted(.percent.precision(.fractionLength(0)).rounded(rule: .down)) } ?? "-"
     }
 
     /// Height of a marker, as a part of the graph's.

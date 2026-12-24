@@ -75,6 +75,12 @@ func endsLightUpFromOnePercent(share: Double?, alert: Bool) { #expect(HistogramB
     #expect(HistogramButton.fill(0.01) == 0.15)
 }
 
+/// Down, not to the nearest: "1 %" is written from the share that lights the end up.
+@Test(arguments: [(0, "0"), (0.0099, "0"), (0.01, "1"), (0.0199, "1"), (0.07, "7"), (0.29, "29"), (0.57, "57"), (1, "100")] as [(Double, String)])
+func sharesAreWholePercents(share: Double, digits: String) {
+    #expect(HistogramButton.text(share).filter(\.isNumber) == digits)
+}
+
 // MARK: Texts
 
 @Test func bothLanguagesHaveTheSameTexts() throws {

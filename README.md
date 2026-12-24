@@ -11,7 +11,7 @@ Facet is an independent project. It is not affiliated with, endorsed by or suppo
 ## What it does
 
 - **Applies a preset on plug-in, on launch and after the Mac wakes.** Every value is read back; if one does not stick, Facet retries once and then shows a warning icon.
-- **Presets**: pick one in the menu, move a scale (the image changes live), save, create, rename, delete. Presets live in `~/Library/Application Support/Facet/presets.json`.
+- **Presets**: pick one in the menu, move a scale (the image changes live), save, create, rename, delete. Presets live in `~/Library/Application Support/Facet/presets.json`. If that file is damaged, Facet keeps it next to the new one as `presets.json.bad-<date>`; if it cannot be read, Facet says so and never writes over it.
 - **Live preview and histogram** (red, green, blue and luma) while the menu is open. Its two ends light up when part of the image is too dark or burnt. Click the histogram to enlarge it. The camera is released when the menu closes. Needs camera access.
 - **Autofocus**: the camera's own, on by default, stored in each preset, and run again after each preset change (a short blur). Turn it off for a fixed focus.
 - **Refocus** (fixed focus only): sweeps the lens and keeps the sharpest position, measured on your face when one is found, else on the centre of the image.

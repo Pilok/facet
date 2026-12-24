@@ -50,6 +50,10 @@ Each USB request is given up after 1 s (`IOKitUVCDevice.requestTimeout`; the C1 
 
 Settings that the camera resets at power-up (power line filter, white balance auto, focus auto) are written on every apply. Only focus auto is visible: it is the Autofocus switch, stored in each preset and on by default. While it is on, the fixed focus is not written and Refocus is not offered.
 
+## Presets file
+
+`PresetStore.load` says where the library comes from. A damaged file is moved aside as `presets.json.bad-<timestamp>`, then Facet starts from the seed preset. When it cannot be moved, or when the file cannot be read at all (its permissions, for example), the store is blocked: `save` throws until the next launch, because the presets in memory are not the user's. A change that leaves the library as it was writes nothing.
+
 ## Refocus flow
 
 `Refocuser` uses the shared video session at 1080p, finds the largest face once (else the centred 40 %), then `FocusController` switches focus auto off, sweeps Focus Absolute over the profile's range (110 to 255 on the C1) in steps of 16 and around the best position in steps of 4, and measures the variance of the Laplacian on that region after each move. It keeps the sharpest position. When every position scores about the same (dark or featureless scene) the sweep is refused rather than parking the lens on an arbitrary value. On any error the focus value from before the sweep is written back. The camera is released when the sweep ends, unless the preview still uses it.

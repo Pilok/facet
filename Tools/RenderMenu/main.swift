@@ -27,8 +27,9 @@ MainActor.assumeIsolated {
     @MainActor final class Stage {
         let model: AppModel
         let layout = MenuLayout()
-        init(_ sample: Data, at file: URL, setup: FakeCamera.Setup, connected: Bool) {
+        init(_ sample: Data, at file: URL, setup: FakeCamera.Setup, connected: Bool, locked: Bool) {
             try! sample.write(to: file)
+            if locked { chmod(file.path, 0) }
             FakeCamera.setup = setup
             FakeCamera.setup.isPresent = connected
             model = AppModel()
@@ -73,12 +74,12 @@ MainActor.assumeIsolated {
         window.close()
     }
 
-    @MainActor func state(_ name: String, setup: FakeCamera.Setup = .init(), connected: Bool = true, presets: Data? = nil,
+    @MainActor func state(_ name: String, setup: FakeCamera.Setup = .init(), connected: Bool = true, presets: Data? = nil, locked: Bool = false,
                           settle: Double = 0.35, _ prepare: (Stage) -> Void = { _ in }) {
         if let only, !name.contains(only) { return }
         rank += 1
         guard rank % share[1] == share[0] else { return }
-        let stage = Stage(presets ?? sample, at: file, setup: setup, connected: connected)
+        let stage = Stage(presets ?? sample, at: file, setup: setup, connected: connected, locked: locked)
         stage.layout.light = light
         wait(0.15)
         prepare(stage)
@@ -232,6 +233,18 @@ MainActor.assumeIsolated {
         stage.model.saveToCurrent()
         chmod(home, 0o700)
         check("a failed save keeps the change and says so", stage.model.isDirty && stage.model.noticeIsError)
+    }
+
+    state("presets-blocked", locked: true) { stage in
+        let model = stage.model
+        check("a presets file that cannot be read is announced", model.noticeIsError && model.status.notice != nil)
+        model.dismissNotice()
+        model.set(.brightness, raw: 150); model.select(model.working.name)
+        check("Cancel still works, without a message", !model.isDirty && model.status.notice == nil)
+        let refused = !model.newPreset(named: "Studio") && model.noticeIsError && model.library.presets.count == 1
+        chmod(file.path, 0o600)
+        model.set(.brightness, raw: 150)
+        check("the file is never replaced, even repaired meanwhile", refused && !model.saveToCurrent() && (try? Data(contentsOf: file)) == sample)
     }
 
     // The rest.

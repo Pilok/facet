@@ -1,11 +1,28 @@
 import Foundation
 
-/// Reads and writes the preset library as JSON. A file that cannot be used is moved
-/// aside as `presets.json.bad-<timestamp>` and replaced by a freshly seeded library.
+public enum PresetStoreError: Error, Equatable {
+    /// The file on disk could not be used nor moved aside: writing would destroy it.
+    case blocked
+}
+
+/// Reads and writes the preset library as JSON. A damaged file is moved aside as
+/// `presets.json.bad-<timestamp>` and replaced by a freshly seeded library. When that is not
+/// possible, or when the file cannot even be read, nothing is written until the next `load`.
 public struct PresetStore: Sendable {
+    public enum Source: Equatable, Sendable {
+        case file
+        /// No file yet, as on first launch.
+        case absent
+        /// The file was damaged, and is kept there.
+        case recovered(URL)
+        /// The file is still in place, and `save` refuses to replace it.
+        case blocked
+    }
+
     public let fileURL: URL
     public let profile: DeviceProfile
     public let seedName: String
+    private var isBlocked = false
 
     public init(fileURL: URL, profile: DeviceProfile, seedName: String) {
         self.fileURL = fileURL
@@ -19,19 +36,32 @@ public struct PresetStore: Sendable {
         return base.appendingPathComponent("Facet", isDirectory: true).appendingPathComponent("presets.json")
     }
 
-    public func load() -> (library: PresetLibrary, recoveredFrom: URL?) {
+    /// The library to use, seeded when it does not come from the file.
+    public mutating func load() -> (library: PresetLibrary, source: Source) {
+        isBlocked = false
         let seeded = PresetLibrary.seeded(profile: profile, name: seedName)
-        guard let data = try? Data(contentsOf: fileURL) else {
-            return (seeded, nil)
+        let data: Data
+        do {
+            data = try Data(contentsOf: fileURL)
+        } catch CocoaError.fileReadNoSuchFile {
+            return (seeded, .absent)
+        } catch {
+            // Not moved aside, although a rename would work: the presets in it may be fine.
+            isBlocked = true
+            return (seeded, .blocked)
         }
         if var library = Self.decode(data) {
             library.normalize()
-            return (library, nil)
+            return (library, .file)
         }
-        return (seeded, backUpUnreadableFile())
+        if let backup = backUpDamagedFile() { return (seeded, .recovered(backup)) }
+        isBlocked = true
+        return (seeded, .blocked)
     }
 
+    /// Stays refused once blocked, even if the file is repaired meanwhile: `library` does not come from it.
     public func save(_ library: PresetLibrary) throws {
+        guard !isBlocked else { throw PresetStoreError.blocked }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(library)
@@ -51,7 +81,7 @@ public struct PresetStore: Sendable {
         return library
     }
 
-    private func backUpUnreadableFile() -> URL? {
+    private func backUpDamagedFile() -> URL? {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyyMMdd-HHmmss"

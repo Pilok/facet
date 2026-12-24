@@ -14,8 +14,9 @@ private func library() -> PresetLibrary {
     defer { try? FileManager.default.removeItem(at: dir) }
     let url = dir.appendingPathComponent("presets.json")
     try Data(#"{"lastUsed":"Day","presets":[{"name":"Day","values":{"exposure":10}}],"version":1}"#.utf8).write(to: url)
-    let (loaded, recovered) = PresetStore(fileURL: url, profile: .opalC1, seedName: "Desk").load()
-    #expect(recovered == nil)
+    var store = PresetStore(fileURL: url, profile: .opalC1, seedName: "Desk")
+    let (loaded, source) = store.load()
+    #expect(source == .file)
     #expect(loaded.presets.map(\.name) == ["Day"])
     #expect(loaded.auto == nil)
     #expect(!loaded.autoSelected)

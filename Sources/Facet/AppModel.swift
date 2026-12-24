@@ -49,7 +49,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var isUnreachable = false
     @Published private(set) var launchAtLogin = SMAppService.mainApp.status == .enabled
 
-    private let store: PresetStore
+    private var store: PresetStore
     private var monitor: DeviceMonitor?
     /// One camera handle, used only inside scheduler work, so never by two writers at once.
     private let slot = DeviceSlot(profile: .opalC1)
@@ -62,17 +62,21 @@ final class AppModel: ObservableObject {
 
     init() {
         defer { AppDelegate.model = self }
-        store = PresetStore(fileURL: PresetStore.defaultFileURL(), profile: .opalC1,
-                            seedName: String(localized: "Desk", comment: "Name of the preset created on first launch"))
-        let (library, recovered) = store.load()
+        var store = PresetStore(fileURL: PresetStore.defaultFileURL(), profile: .opalC1,
+                                seedName: String(localized: "Desk", comment: "Name of the preset created on first launch"))
+        let (library, source) = store.load()
+        self.store = store
         self.library = library
         self.isAuto = library.autoSelected
         self.working = (library.autoSelected ? library.auto?.base : library.preset(named: library.lastUsed)) ?? library.presets[0]
         let slot = self.slot
         scheduler = ApplyScheduler(settle: Self.arrivalSettle) { slot.apply($0) }
-        if recovered != nil {
+        switch source {
+        case .file, .absent: break
+        case .recovered:
             post(String(localized: "Presets file was unreadable; a backup was kept."))
             try? store.save(library)
+        case .blocked: post(Self.blockedText)
         }
         observeComposer()
         let monitor = DeviceMonitor(profile: profile) { [weak self] connected in self?.deviceChanged(connected) }
@@ -443,21 +447,29 @@ final class AppModel: ObservableObject {
 
     // MARK: Helpers
 
-    /// Applies a library change and saves it. Returns false and shows a message on failure.
+    /// Applies a library change and saves it, when there is one. Returns false and shows a message on failure.
     @discardableResult
     private func mutate(_ change: (inout PresetLibrary) throws -> Void) -> Bool {
         var copy = library
         do {
             try change(&copy)
+            // Cancel, or the same preset again: nothing to write, so nothing that can fail.
+            guard copy != library else { return true }
             try store.save(copy)
             library = copy
             return true
         } catch let error as PresetError {
             post(Self.text(for: error))
+        } catch PresetStoreError.blocked {
+            post(Self.blockedText)
         } catch {
             post(String(localized: "Could not save presets."))
         }
         return false
+    }
+
+    private static var blockedText: String {
+        String(localized: "The presets file cannot be read. Facet leaves it as it is and saves nothing. Repair it, then open Facet again.")
     }
 
     private static func text(for error: PresetError) -> String {

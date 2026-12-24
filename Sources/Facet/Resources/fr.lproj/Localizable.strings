@@ -56,6 +56,7 @@
 "Go back to your preset" = "Reprendre le profil manuel";
 "Keep the image close to the Auto target" = "Ajuster l’image à la cible Auto";
 "Presets file was unreadable; a backup was kept." = "Le fichier des profils était illisible. Une copie a été gardée.";
+"The presets file cannot be read. Facet leaves it as it is and saves nothing. Repair it, then open Facet again." = "Le fichier des profils est illisible. Facet n’y touche pas et n’enregistre rien. Répare-le, puis relance Facet.";
 "Could not save presets." = "Impossible d’enregistrer les profils.";
 "Name cannot be empty." = "Le nom ne peut pas être vide.";
 "A preset with this name already exists." = "Un profil porte déjà ce nom.";

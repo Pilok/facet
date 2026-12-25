@@ -40,6 +40,8 @@ cp -R dist/Facet.app /Applications/
 
 Signing: copy `Local.env.example` to `Local.env` and set `SIGN_IDENTITY` to one of the identities listed by `security find-identity -v -p codesigning`. Without it the app is signed ad hoc, which is enough on the Mac that built it.
 
+For maintainers, `./scripts/release.sh` makes the disk image to publish, for Apple silicon and Intel: signed with a Developer ID certificate, notarized by Apple, then checked. What it needs once per Mac is at the top of the script. `--draft` skips the notarization.
+
 `facet-cli` is a small command-line companion for hardware checks: `swift run facet-cli read`, `set <control>=<value>`, `apply-seed`, `watch`, `refocus`.
 
 ## Documentation

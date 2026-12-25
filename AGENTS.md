@@ -9,6 +9,7 @@ swift test                    # 163 tests, under a second once built, no camera 
 scripts/render-menu.sh all    # draws the menu in 35 states, light and dark, into dist/menu/{en,fr}/*.png, and checks 34 behaviours
 scripts/measure-menu.sh       # opens the real menu for 20 s with a fake camera: window height, clicks, keyboard; add 27.3 for a recent SDK
 scripts/build-app.sh          # builds and signs dist/Facet.app
+scripts/release.sh --draft    # makes dist/release/Facet-<version>-draft.dmg, both architectures, Developer ID, not notarized
 ```
 
 `render-menu.sh` needs no camera and opens nothing on screen. Use it to look at every visual change, in `en` and in `fr`. Its limits: a flat colour instead of the video, and no window. `render-menu.sh all name` draws only the states whose name contains `name`.
@@ -54,6 +55,7 @@ scripts/build-app.sh          # builds and signs dist/Facet.app
 - Commits use the repository's own git identity. Check `git config user.email` before the first commit: it must be the GitHub noreply address.
 - Work on a branch. Pushing, merging into `main` and making the repository public each need the user's go.
 - Test first for anything in `FacetCore`. Add a line to `CHANGELOG.md` for what a user can see.
+- `scripts/release.sh` without `--draft` sends the app to Apple: only on the user's go. Never launch `dist/release/Facet.app`: it has the bundle id of the installed app.
 - Do not install into `/Applications` or quit the running app: installing restarts Facet and drops unsaved settings, so the user does it.
 
 ## Working in parallel

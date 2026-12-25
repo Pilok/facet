@@ -23,4 +23,5 @@
 - One-shot Refocus on the detected face or the image centre, restoring the previous focus on failure.
 - One serial queue for every camera write: a newer preset always wins over a pending plug-in apply, and sliders never interleave with a refocus.
 - Refocus refuses a dark or featureless scene instead of guessing.
+- Disk image signed and notarized by Apple, for Apple silicon and Intel. Not tried on an Intel Mac yet.
 - `facet-cli` for hardware checks. English and French.

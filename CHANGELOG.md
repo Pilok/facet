@@ -2,11 +2,12 @@
 
 ## 0.1.0 (unreleased)
 
-- New menu design, dark by default, with a light mode in the grid menu. New app icon and menu bar icon.
+- New menu design. New app icon and menu bar icon.
 - One setting at a time under the preset, or all of them in a list. The histogram is a button: click it to enlarge it. Both open and close without moving what is above them.
 - Precise scales: drag, click, arrow keys, or hold Shift for a tenth of the speed.
 - Unsaved changes show Cancel and Save under the settings; Command-S saves. Choosing another preset or Auto asks whether to save them first. New, Rename and Delete ask in the menu itself; Escape cancels.
-- The grid menu holds the light mode, the list, the Auto target, the flicker filter, launch at login and Quit.
+- The grid menu holds the list, the Auto target, the flicker filter, launch at login, About and Quit.
+- About Facet takes the place of the menu: version, author, licence and trademarks. Close or Escape brings the menu back.
 - "The C1 is not responding" has its own alert, with Reapply. A camera that hangs is given up after 1 s: it no longer blocks Facet until the next launch.
 - Menu bar app for the Opal C1: applies the last-used preset on plug-in, launch and wake, with read-back verification and one retry.
 - Presets: select, live sliders, save, new, rename, delete; JSON store with atomic writes and recovery of unreadable files.

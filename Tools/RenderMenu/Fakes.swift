@@ -98,6 +98,7 @@ public final class FrameGrabber: @unchecked Sendable {
 
     /// Mid tones. A window burns 4 % of the image; against the light, 12 % is lost in black as well.
     public var histogram: ImageHistogram? {
+        if let measured = Self.picture?.histogram { return measured }
         var histogram = ImageHistogram()
         for i in 0..<6000 {
             let t = Double(i) / 6000
@@ -109,9 +110,26 @@ public final class FrameGrabber: @unchecked Sendable {
         return histogram
     }
 
+    /// PICTURE=<file> puts a photo in place of the video, for pictures of the menu.
+    private static let picture: (image: CGImage, histogram: ImageHistogram)? = {
+        guard let path = ProcessInfo.processInfo.environment["PICTURE"], let source = CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        let width = 320, height = 180
+        var pixels = [UInt8](repeating: 0, count: width * height * 4), histogram = ImageHistogram()
+        CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            let (r, g, b) = (Double(pixels[i]), Double(pixels[i + 1]), Double(pixels[i + 2])), y = 0.2126 * r + 0.7152 * g + 0.0722 * b
+            histogram.add(y: UInt8(y), cb: UInt8(128 + (b - y) / 1.8556), cr: UInt8(128 + (r - y) / 1.5748))
+        }
+        return (image, histogram)
+    }()
+
     @MainActor public func makePreviewLayer() -> AVCaptureVideoPreviewLayer {
         let layer = AVCaptureVideoPreviewLayer()
         layer.backgroundColor = CGColor(red: 0.35, green: 0.45, blue: 0.5, alpha: 1)
+        layer.contents = Self.picture?.image
+        layer.contentsGravity = .resizeAspectFill
         return layer
     }
 }

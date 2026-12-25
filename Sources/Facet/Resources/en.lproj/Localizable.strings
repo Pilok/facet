@@ -1,6 +1,5 @@
 /* Header and its menu */
 "Facet options" = "Facet options";
-"Light appearance" = "Light appearance";
 "Show all settings" = "Show all settings";
 "Set the Auto target" = "Set the Auto target";
 "Auto then keeps your face as bright and as warm as it is now." = "Auto then keeps your face as bright and as warm as it is now.";
@@ -82,3 +81,14 @@
 "Autofocus" = "Autofocus";
 "Refocus" = "Refocus";
 "Auto adjusts light and white balance. Click Auto to take over again." = "Auto adjusts light and white balance. Click Auto to take over again.";
+
+/* About */
+"About Facet" = "About Facet";
+"Close" = "Close";
+"Your Opal C1 settings, in the menu bar." = "Your Opal C1 settings, in the menu bar.";
+"Version %@" = "Version %@";
+"Developed by Benoit Rondeux (Pilok)" = "Developed by Benoit Rondeux (Pilok)";
+"With the help of Codex for UX/UI and Claude for development." = "With the help of Codex for UX/UI and Claude for development.";
+"© 2026 Benoit Rondeux. Free and open source under the MIT License, without any warranty. Facet contains no third-party library." = "© 2026 Benoit Rondeux. Free and open source under the MIT License, without any warranty. Facet contains no third-party library.";
+"Facet is an independent project, not affiliated with, endorsed by or supported by Opal Camera Inc. Opal and Opal C1 are trademarks of their owner, named only to say which camera Facet works with." = "Facet is an independent project, not affiliated with, endorsed by or supported by Opal Camera Inc. Opal and Opal C1 are trademarks of their owner, named only to say which camera Facet works with.";
+"Mac and macOS are trademarks of Apple Inc. Other names belong to their owners." = "Mac and macOS are trademarks of Apple Inc. Other names belong to their owners.";

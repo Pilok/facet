@@ -13,8 +13,10 @@ final class MenuLayout: ObservableObject {
         var asksName: Bool { self == .new || self == .rename }
     }
 
-    /// For the design review. Not saved: Facet starts dark.
+    /// Not offered in the menu: the light look is not finished. Only the tools set it.
     @Published var light = false
+    /// The About page, in place of the whole menu, until it is closed or the menu is.
+    @Published var showsAbout = false
     /// The setting shown when the list is closed.
     @Published var selected: ControlID = .exposure
     @Published private(set) var showsList = false
@@ -46,5 +48,6 @@ final class MenuLayout: ObservableObject {
     func menuClosed() {
         tools.finish()
         graph.finish()
+        showsAbout = false
     }
 }

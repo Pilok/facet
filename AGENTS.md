@@ -5,14 +5,15 @@ macOS menu bar app (Swift 6, SwiftUI `MenuBarExtra`, macOS 14+) for the Opal C1 
 ## Commands
 
 ```bash
-swift test                    # 163 tests, under a second once built, no camera needed
-scripts/render-menu.sh all    # draws the menu in 35 states, light and dark, into dist/menu/{en,fr}/*.png, and checks 34 behaviours
+swift test                    # 164 tests, under a second once built, no camera needed
+scripts/render-menu.sh all    # draws the menu in 36 states, light and dark, into dist/menu/{en,fr}/*.png, and checks 34 behaviours
 scripts/measure-menu.sh       # opens the real menu for 20 s with a fake camera: window height, clicks, keyboard; add 27.3 for a recent SDK
+PICTURE=photo.jpg scripts/readme-images.sh  # draws the pictures of the README, docs/images/*.webp, from the real menu
 scripts/build-app.sh          # builds and signs dist/Facet.app
 scripts/release.sh --draft    # makes dist/release/Facet-<version>-draft.dmg, both architectures, Developer ID, not notarized
 ```
 
-`render-menu.sh` needs no camera and opens nothing on screen. Use it to look at every visual change, in `en` and in `fr`. Its limits: a flat colour instead of the video, and no window. `render-menu.sh all name` draws only the states whose name contains `name`.
+`render-menu.sh` needs no camera and opens nothing on screen. Use it to look at every visual change, in `en` and in `fr`. Its limits: a flat colour instead of the video (or a photo, with `PICTURE=<file>`), and no window. `render-menu.sh all name` draws only the states whose name contains `name`.
 
 `measure-menu.sh` covers what the renders cannot show: run it after any change to a height, a movement, the root of the menu or its keyboard. It has its own bundle id and home folder, and touches neither the camera nor the installed app. **Run it with the screen locked**, once without argument and once with `27.3`: with the screen unlocked, its menu does not open, and an icon shows up in the user's menu bar. It opens the menu with a private AppKit selector, which must stay in `Tools/`. The app must keep the SDK that `swift build` records (14.0): linked with a recent one, the menu draws about 30 images a second during a movement instead of 100. The real video and VoiceOver are checked in the installed app, by the user.
 
@@ -20,13 +21,14 @@ scripts/release.sh --draft    # makes dist/release/Facet-<version>-draft.dmg, bo
 
 | Files | Content | For a design change |
 |---|---|---|
-| `Sources/Facet/MenuView.swift`, `PreviewSection.swift`, `PresetSection.swift`, `SettingsSection.swift` | The views, from top to bottom | Free to change |
+| `Sources/Facet/MenuView.swift`, `AboutView.swift`, `PreviewSection.swift`, `PresetSection.swift`, `SettingsSection.swift` | The views, from top to bottom | Free to change |
 | `Sources/Facet/Identity.swift`, `Controls.swift` | Colours, the F, icons, buttons, switch, scale | Free to change |
-| `Sources/Facet/MenuLayout.swift` | What is open, selected or asked in the menu; never saved | Add presentation state here, not in `AppModel` |
+| `Sources/Facet/MenuLayout.swift` | What is open, selected or asked in the menu; never saved. `light` is not offered to the user: that look is not finished | Add presentation state here, not in `AppModel` |
 | `Sources/Facet/Motion.swift`, `MenuWindow.swift` | The two movements, the height of the window | Measure before and after with `measure-menu.sh` |
 | `Sources/Facet/Resources/{en,fr}.lproj/Localizable.strings` | Texts; the keys are the English strings | Every new text goes in both |
 | `Sources/Facet/AppModel.swift`, `PreviewModel.swift`, `AppDelegate.swift`, `FacetApp.swift`, `AutoPilot.swift`, `DeviceSlot.swift`, `Log.swift` | State and wiring | Read it, change it only if the view needs new state |
 | `Sources/FacetCore`, `Sources/FacetHardware` | Tested logic, camera access | Leave alone |
+| `Tools/ReadmeImages` | The page behind the README pictures. The portrait is not in the repository: its licence allows it in a composition, not on its own | Never add a photo from Opal or another brand |
 | `Tools/RenderMenu` | Fake camera and sample presets for `render-menu.sh` | Add a state there when a design adds one |
 | `Tools/MeasureMenu` | Bench for the real menu | Add a check there for a new gesture or shortcut |
 

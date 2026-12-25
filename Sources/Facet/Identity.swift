@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The colours of the menu. Dark is the reference, light is there to compare.
+/// The colours of the menu. Dark is the only one offered: light is not finished.
 struct Paint: Equatable {
     static let carbon = Color(red: 0.067, green: 0.071, blue: 0.076)
     let light: Bool

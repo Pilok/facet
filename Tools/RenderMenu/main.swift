@@ -63,12 +63,17 @@ MainActor.assumeIsolated {
         wait(0.3)
     }
 
-    @MainActor func shot(_ name: String, _ stage: Stage, settle: Double = 0.35) {
+    @MainActor func shot(_ name: String, _ stage: Stage, settle: Double = 0.35, about: Bool = false) {
         let window = open(stage), view = window.contentView!
+        if about { wait(0.1); stage.layout.showsAbout = true }  // As in the app: a menu that opens starts without it.
         wait(settle)
         window.setContentSize(view.fittingSize)
         view.layoutSubtreeIfNeeded()
-        let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+        // SCALE=4 draws twice as fine as a Retina screen, for close-ups.
+        let scale = Double(ProcessInfo.processInfo.environment["SCALE"] ?? "") ?? 2
+        let image = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(view.bounds.width * scale), pixelsHigh: Int(view.bounds.height * scale), bitsPerSample: 8,
+                                     samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        image.size = view.bounds.size
         view.cacheDisplay(in: view.bounds, to: image)
         let file = folder.appendingPathComponent("\(name)-\(light ? "light" : "dark").png")
         try! image.representation(using: .png, properties: [:])!.write(to: file)
@@ -77,7 +82,7 @@ MainActor.assumeIsolated {
     }
 
     @MainActor func state(_ name: String, setup: FakeCamera.Setup = .init(), connected: Bool = true, presets: Data? = nil, locked: Bool = false,
-                          hasSeenCamera: Bool = true, settle: Double = 0.35, _ prepare: (Stage) -> Void = { _ in }) {
+                          hasSeenCamera: Bool = true, settle: Double = 0.35, about: Bool = false, _ prepare: (Stage) -> Void = { _ in }) {
         if let only, !name.contains(only) { return }
         rank += 1
         guard rank % share[1] == share[0] else { return }
@@ -85,10 +90,38 @@ MainActor.assumeIsolated {
         stage.layout.light = light
         wait(0.15)
         prepare(stage)
-        stage.layout.menuClosed()  // No wait for the moves.
-        shot(name, stage, settle: settle)
+        stage.layout.tools.finish(); stage.layout.graph.finish()  // No wait for the moves.
+        shot(name, stage, settle: settle, about: about)
         stage.model.menuVisibilityChanged(false)
         wait(0.12)
+    }
+
+    // FILM=<folder> films the menu instead: one image every 1/30 s, for the picture at the top of the README.
+    if let film = ProcessInfo.processInfo.environment["FILM"] {
+        guard share[0] == 0, !light else { exit(0) }
+        let stage = Stage(sample, at: file, setup: .init(), connected: true, locked: false, hasSeenCamera: true)
+        let window = open(stage), view = window.contentView!
+        wait(1.2)
+        let steps: [(Double, @MainActor () -> Void)] = [
+            (0.8, { stage.layout.toggleGraph() }), (2.4, { stage.layout.toggleGraph() }), (3.2, { stage.layout.toggleList() }),
+            (5.0, { stage.layout.toggleList() }), (5.8, { stage.model.selectAuto() }), (7.4, { stage.model.select("Day") })]
+        var next = 0, images: [(Double, NSBitmapImageRep)] = []
+        let start = ProcessInfo.processInfo.systemUptime
+        for frame in 0..<246 {
+            let time = Double(frame) / 30
+            while next < steps.count, time >= steps[next].0 { steps[next].1(); next += 1 }
+            wait(max(0.001, start + time - ProcessInfo.processInfo.systemUptime))
+            window.setContentSize(view.fittingSize)
+            let image = view.bitmapImageRepForCachingDisplay(in: view.bounds)!
+            view.cacheDisplay(in: view.bounds, to: image)
+            images.append((ProcessInfo.processInfo.systemUptime - start, image))
+        }
+        for (index, image) in images.enumerated() {
+            let name = String(format: "%03d-%05d.png", index, Int(image.0 * 1000))
+            try! image.1.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: film).appendingPathComponent(name))
+        }
+        print("\(images.count) images filmed, the last at \(String(format: "%.2f", images.last!.0)) s")
+        exit(0)
     }
 
     // The four arrangements.
@@ -271,6 +304,9 @@ MainActor.assumeIsolated {
         model.set(.brightness, raw: 150)
         check("the file is never replaced, even repaired meanwhile", refused && !model.saveToCurrent() && (try? Data(contentsOf: file)) == sample)
     }
+
+    // About, in place of the menu.
+    state("about", about: true)
 
     // The rest.
     state("room", setup: .init(scene: .room))

@@ -83,6 +83,14 @@ func sharesAreWholePercents(share: Double, digits: String) {
 
 // MARK: Texts
 
+@MainActor @Test func theMenuNeverReopensOnTheAboutPage() {
+    let layout = MenuLayout()
+    layout.showsAbout = true
+    layout.toggleList()
+    layout.menuClosed()
+    #expect(!layout.showsAbout && layout.showsList)
+}
+
 @Test func bothLanguagesHaveTheSameTexts() throws {
     func texts(_ language: String) throws -> [String: String] {
         let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()

@@ -1,6 +1,5 @@
 /* Header and its menu */
 "Facet options" = "Options de Facet";
-"Light appearance" = "Mode clair";
 "Show all settings" = "Afficher tous les réglages";
 "Set the Auto target" = "Définir la cible Auto";
 "Auto then keeps your face as bright and as warm as it is now." = "Auto garde ensuite ton visage aussi lumineux et de la même teinte que maintenant.";
@@ -82,3 +81,14 @@
 "Autofocus" = "Autofocus";
 "Refocus" = "Refaire le point";
 "Auto adjusts light and white balance. Click Auto to take over again." = "Auto ajuste la lumière et la balance des blancs. Clique sur Auto pour reprendre la main.";
+
+/* About */
+"About Facet" = "À propos de Facet";
+"Close" = "Fermer";
+"Your Opal C1 settings, in the menu bar." = "Les réglages de ta C1 dans la barre des menus.";
+"Version %@" = "Version %@";
+"Developed by Benoit Rondeux (Pilok)" = "Développé par Benoit Rondeux (Pilok)";
+"With the help of Codex for UX/UI and Claude for development." = "Avec l’aide de Codex pour l’UX/UI et de Claude pour le développement.";
+"© 2026 Benoit Rondeux. Free and open source under the MIT License, without any warranty. Facet contains no third-party library." = "© 2026 Benoit Rondeux. Logiciel libre sous licence MIT, fourni sans garantie. Facet ne contient aucune bibliothèque tierce.";
+"Facet is an independent project, not affiliated with, endorsed by or supported by Opal Camera Inc. Opal and Opal C1 are trademarks of their owner, named only to say which camera Facet works with." = "Facet est un projet indépendant, sans lien avec Opal Camera Inc., qui ne l’a ni approuvé ni soutenu. Opal et Opal C1 sont des marques de leur propriétaire, citées uniquement pour dire avec quelle caméra Facet fonctionne.";
+"Mac and macOS are trademarks of Apple Inc. Other names belong to their owners." = "Mac et macOS sont des marques d’Apple Inc. Les autres noms appartiennent à leurs propriétaires.";

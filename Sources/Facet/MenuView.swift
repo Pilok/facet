@@ -13,14 +13,7 @@ struct MenuView: View {
         let paint = Paint(light: layout.light)
         FittedPanel(limit: room) {
             VStack(spacing: 0) {
-                MenuHeader(layout: layout, canCapture: canCapture).frame(height: 50).inset()
-                PreviewSection(preview: model.preview, layout: layout, connected: model.connected, hasSeenCamera: model.hasSeenCamera)
-                CameraAlert()
-                Rule().inset()
-                PresetRow(layout: layout, canCapture: canCapture).frame(height: 52).inset()
-                if model.connected { SettingsSection(layout: layout, hasImage: preview == .live).inset() }
-                MenuNotices().inset()
-                PresetFooter(layout: layout).inset()
+                if layout.showsAbout { AboutView(layout: layout).inset() } else { menu }
             }
             .padding(.horizontal, MenuMetrics.margin)
             .padding(.bottom, 12)
@@ -35,6 +28,17 @@ struct MenuView: View {
         .background(paint.paper.padding(-400))
         .environment(\.colorScheme, layout.light ? .light : .dark)
         .onReceive(model.preview.$state) { preview = $0 }
+    }
+
+    @ViewBuilder private var menu: some View {
+        MenuHeader(layout: layout, canCapture: canCapture).frame(height: 50).inset()
+        PreviewSection(preview: model.preview, layout: layout, connected: model.connected, hasSeenCamera: model.hasSeenCamera)
+        CameraAlert()
+        Rule().inset()
+        PresetRow(layout: layout, canCapture: canCapture).frame(height: 52).inset()
+        if model.connected { SettingsSection(layout: layout, hasImage: preview == .live).inset() }
+        MenuNotices().inset()
+        PresetFooter(layout: layout).inset()
     }
 
     private func visibilityChanged(_ visible: Bool) {
@@ -83,8 +87,6 @@ private struct MenuHeader: View {
 
     private var options: some View {
         Menu {
-            Toggle("Light appearance", isOn: $layout.light)
-            Divider()
             Toggle("Show all settings", isOn: Binding(get: { layout.showsList }, set: { if $0 != layout.showsList { layout.toggleList() } }))
                 .disabled(!model.connected)
             Button("Set the Auto target") { model.captureAutoTarget() }
@@ -97,6 +99,8 @@ private struct MenuHeader: View {
             }
             .help(Text("The frequency of the mains where you are, to keep artificial light from flickering."))
             Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.setLaunchAtLogin($0) }))
+            Divider()
+            Button("About Facet") { layout.showsAbout = true }
             Button("Quit Facet") { NSApplication.shared.terminate(nil) }.keyboardShortcut("q")
         } label: {
             Mark(style: .grid).frame(width: 19, height: 15).frame(width: 26, height: 30).contentShape(Rectangle())

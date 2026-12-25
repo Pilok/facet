@@ -288,7 +288,7 @@ extension AppDelegate {
         check("60 Hz goes to the camera and leaves the preset alone", model.powerLine == .hz60 && FakeCamera.value(.powerLine) == 2 && !model.isDirty)
         await choose("50 Hz", in: grid)
         check("and back to 50 Hz", model.powerLine == .hz50 && FakeCamera.value(.powerLine) == 1)
-        await choose("About Facet", in: grid)
+        await choose(NSLocalizedString("About Facet", comment: ""), in: grid)
         check("About takes the place of the whole menu", layout.showsAbout && find("MirroredLayerView", in: window!.contentView!) == nil && height() == 516, "\(height()) pt")
         await press("\u{1B}", code: 53)
         check("Escape closes About and gives the menu back", !layout.showsAbout && window != nil && height() == 485, "\(height()) pt")

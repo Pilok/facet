@@ -182,7 +182,15 @@ private struct PresetPrompt: View {
         .padding(.vertical, 6)
         // In the text field, Escape would close the whole menu before reaching Cancel.
         .onExitCommand(perform: cancel)
-        .onAppear { focused = prompt.asksName }
+        .task {
+            // SwiftUI drops the first request now and then: ask until the field has the keyboard, for a second at most.
+            var tries = 0
+            while prompt.asksName, !focused, tries < 20, !Task.isCancelled {
+                focused = true
+                tries += 1
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
     }
 
     private var confirmLabel: Text {

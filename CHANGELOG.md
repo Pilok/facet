@@ -5,7 +5,7 @@
 - New menu design. New app icon and menu bar icon.
 - One setting at a time under the preset, or all of them in a list. The histogram is a button: click it to enlarge it. Both open and close without moving what is above them.
 - Precise scales: drag, click, arrow keys, or hold Shift for a tenth of the speed.
-- Unsaved changes show Cancel and Save under the settings; Command-S saves. Choosing another preset or Auto asks whether to save them first. New, Rename and Delete ask in the menu itself; Escape cancels.
+- Unsaved changes show Cancel and Save under the settings; Command-S saves. Choosing another preset or Auto asks whether to save them first. New, Rename and Delete ask in the menu itself, and a name can be typed at once; Escape cancels.
 - The grid menu holds the list, the Auto target, the flicker filter, launch at login, About and Quit.
 - About Facet takes the place of the menu: version, author, licence and trademarks. Close or Escape brings the menu back.
 - "The C1 is not responding" has its own alert, with Reapply. A camera that hangs is given up after 1 s: it no longer blocks Facet until the next launch.

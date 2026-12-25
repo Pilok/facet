@@ -239,6 +239,7 @@ extension AppDelegate {
 
         layout.ask(.rename, name: "Night")
         await wait(300)
+        check("a name can be typed at once", window?.firstResponder is NSTextView)
         await press("\r", code: 36)
         check("Return confirms, a name in use keeps the question", layout.prompt == .rename && model.noticeIsError && model.status.notice != nil)
         await press("\u{1B}", code: 53)

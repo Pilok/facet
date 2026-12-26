@@ -1,6 +1,6 @@
 # Facet: instructions for coding agents
 
-macOS menu bar app (Swift 6, SwiftUI `MenuBarExtra`, macOS 14+) for the Opal C1 webcam. Read `README.md` for what it does and `docs/architecture.md` before touching anything outside the views.
+macOS menu bar app (Swift 6, SwiftUI `MenuBarExtra`, macOS 14+) for the Opal C1 webcam. Read `README.md` for what it does, `CONTRIBUTING.md` for how a change is proposed, and `docs/architecture.md` before touching anything outside the views.
 
 ## Commands
 
@@ -15,7 +15,7 @@ scripts/release.sh --draft    # makes dist/release/Facet-<version>-draft.dmg, bo
 
 `render-menu.sh` needs no camera and opens nothing on screen. Use it to look at every visual change, in `en` and in `fr`. Its limits: a flat colour instead of the video (or a photo, with `PICTURE=<file>`), and no window. `render-menu.sh all name` draws only the states whose name contains `name`.
 
-`measure-menu.sh` covers what the renders cannot show: run it after any change to a height, a movement, the root of the menu or its keyboard. It has its own bundle id and home folder, and touches neither the camera nor the installed app. **Run it with the screen locked**, once without argument and once with `27.3`: with the screen unlocked, its menu does not open, and an icon shows up in the user's menu bar. It opens the menu with a private AppKit selector, which must stay in `Tools/`. The app must keep the SDK that `swift build` records (14.0): linked with a recent one, the menu draws about 30 images a second during a movement instead of 100. The real video and VoiceOver are checked in the installed app, by the user.
+`measure-menu.sh` covers what the renders cannot show: run it after any change to a height, a movement, the root of the menu or its keyboard. It has its own bundle id and home folder, and touches neither the camera nor the installed app. **Run it with the screen locked**, once without argument and once with `27.3`: with the screen unlocked, its menu does not open, and an icon shows up in the user's menu bar. It opens the menu with a private AppKit selector, which must stay in `Tools/`. The app must keep the SDK that `swift build` records (14.0): linked with a recent one, the menu draws about 30 images a second during a movement instead of 100. The real video and VoiceOver are checked in the installed app, by a person with a C1.
 
 ## Where things are
 
@@ -42,11 +42,11 @@ scripts/release.sh --draft    # makes dist/release/Facet-<version>-draft.dmg, bo
 - **Our own scale, not `Slider`**: it rounds and clamps before `model.set`, and does not jump when the thumb is caught.
 - **`AppModel` is an `ObservableObject`, `PreviewModel` another one.** The preview publishes several times a second: observe it only in the small views that need it, or the whole menu is redrawn each time.
 - **`iconInserted` in `FacetApp`** only lets real changes through. A plain `$model.iconVisible` binding loops for ever and takes a full core.
-- **Histogram**: coral ends from 1 % of the image, full at 10 %. These thresholds were validated by the user.
+- **Histogram**: coral ends from 1 % of the image, full at 10 %. These thresholds were validated by the maintainer.
 
 ## Camera safety, no exception
 
-- Never send any request to Extension Unit 4 (undocumented, could damage the camera). `IOKitUVCDevice` only lets units 1 and 3 through (`UVCUnitKind.isReachable`): never widen that list without the user's go.
+- Never send any request to Extension Unit 4 (undocumented, could damage the camera). `IOKitUVCDevice` only lets units 1 and 3 through (`UVCUnitKind.isReachable`): never widen that list without the maintainer's go.
 - Never send `GET_DEF`: on the C1 it writes the factory value.
 - Every write goes through `ApplyScheduler`. Never open a second camera handle or a second video session.
 - Never derive a UVC selector from a `bmControls` bit index.
@@ -54,11 +54,11 @@ scripts/release.sh --draft    # makes dist/release/Facet-<version>-draft.dmg, bo
 ## Repository rules
 
 - Never commit personal presets, a camera serial number, an Apple team ID, a signing identity or any Opal Composer file. The identity is read from `Local.env`, which git ignores.
-- Commits use the repository's own git identity. Check `git config user.email` before the first commit: it must be the GitHub noreply address.
-- Work on a branch. Pushing, merging into `main` and making the repository public each need the user's go.
+- Commits use the repository's own git identity. Check `git config user.email` before the first commit: the history is public. In the maintainer's checkouts it must be the GitHub noreply address.
+- Work on a branch. Pushing to this repository, merging into `main` and making it public each need the maintainer's go. From a fork, open a pull request.
 - Test first for anything in `FacetCore`. Add a line to `CHANGELOG.md` for what a user can see.
-- `scripts/release.sh` without `--draft` sends the app to Apple: only on the user's go. Never launch `dist/release/Facet.app`: it has the bundle id of the installed app.
-- Do not install into `/Applications` or quit the running app: installing restarts Facet and drops unsaved settings, so the user does it.
+- `scripts/release.sh` without `--draft` sends the app to Apple: only on the maintainer's go. Never launch `dist/release/Facet.app`: it has the bundle id of the installed app.
+- Do not install into `/Applications` or quit the running app: installing restarts Facet and drops unsaved settings, so the person who uses that Mac does it.
 
 ## Working in parallel
 

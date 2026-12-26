@@ -17,7 +17,7 @@ Facet is an independent project. It is not affiliated with, endorsed by or suppo
 
 ## Install
 
-You need an Opal C1 and macOS 14 or later, on Apple silicon or Intel. Facet was built and tried with one C1, on Apple silicon and macOS 27.3. The Intel version has not been tried yet: [tell us](https://github.com/Pilok/facet/issues) how it goes.
+You need an Opal C1 and macOS 14 or later, on Apple silicon or Intel. Facet was built and tried with one C1, on Apple silicon and macOS 27.3. The Intel version has not been tried yet: [tell us](https://github.com/Pilok/facet/issues/new/choose) how it goes.
 
 1. Quit Opal Composer: it overrides the camera settings while it runs.
 2. Download `Facet-<version>.dmg` from the [latest release](https://github.com/Pilok/facet/releases/latest), open it and drag Facet onto Applications.
@@ -83,6 +83,10 @@ For maintainers, `./scripts/release.sh` makes the disk image to publish, for App
 
 - `docs/uvc-control-map.md`: the camera's controls and how they were measured.
 - `docs/architecture.md`: modules and flows.
+
+## Contributing
+
+Bug reports, tries on other Macs and small pull requests are welcome: see `CONTRIBUTING.md`.
 
 ## Credits and trademarks
 

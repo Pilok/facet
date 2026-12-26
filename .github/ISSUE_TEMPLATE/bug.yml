@@ -1,0 +1,62 @@
+name: Something does not work
+description: Facet, the menu or your C1 does not behave as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. First check that Opal Composer is not running: it overrides the camera settings.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+      description: Say what you did just before. A screenshot of the menu helps; hide your face if you prefer, issues are public.
+    validations:
+      required: true
+  - type: input
+    id: facet
+    attributes:
+      label: Facet version
+      description: In the grid menu at the top right, "About Facet".
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      description: Apple menu, "About This Mac".
+      placeholder: "27.3"
+    validations:
+      required: true
+  - type: dropdown
+    id: mac
+    attributes:
+      label: Mac
+      options:
+        - Apple silicon
+        - Intel
+    validations:
+      required: true
+  - type: input
+    id: camera
+    attributes:
+      label: Camera version
+      description: |
+        With the C1 plugged in, paste this in Terminal and give the number: `ioreg -r -n "Opal C1" -d 1 -w0 | grep -m1 bcdDevice`
+      placeholder: "1040"
+  - type: dropdown
+    id: plug
+    attributes:
+      label: How is the C1 plugged in?
+      options:
+        - Directly into the Mac
+        - Through a hub, a dock or a display
+  - type: textarea
+    id: log
+    attributes:
+      label: Facet's journal
+      description: |
+        Make the problem happen again, then paste the result of this command. It holds states and numbers only: no image, no preset name.
+        `/usr/bin/log show --last 1h --style compact --predicate 'subsystem == "io.github.pilok.facet"'`
+      render: text

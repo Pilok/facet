@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-26)
 
 - New menu design. New app icon and menu bar icon.
 - One setting at a time under the preset, or all of them in a list. The histogram is a button: click it to enlarge it. Both open and close without moving what is above them.

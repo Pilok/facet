@@ -44,12 +44,13 @@ public actor ApplyScheduler {
 
     /// Applies after a plug-in, then once more `confirmAfter` later: the C1 accepts writes
     /// while it is still booting, then puts its image controls back to factory values.
-    /// Any newer request cancels what is left of the sequence.
+    /// Both applies are one request: any newer one, even during the first apply, cancels what is left.
     public func arrival(_ make: @escaping @Sendable () async -> Preset, confirmAfter: Duration, report: @Sendable (ApplyOutcome) async -> Void) async {
         bootingUntil = .now + settle + confirmAfter
-        guard let first = await request(make) else { return }
+        let mine = nextGeneration()
+        guard let first = await run(make, after: settle, as: mine) else { return }
         await report(first)
-        guard let second = await request(make, settle: confirmAfter) else { return }
+        guard let second = await run(make, after: confirmAfter, as: mine) else { return }
         await report(second)
     }
 

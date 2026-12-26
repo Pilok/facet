@@ -5,7 +5,7 @@ macOS menu bar app (Swift 6, SwiftUI `MenuBarExtra`, macOS 14+) for the Opal C1 
 ## Commands
 
 ```bash
-swift test                    # 164 tests, under a second once built, no camera needed
+swift test                    # 165 tests, under a second once built, no camera needed
 scripts/render-menu.sh all    # draws the menu in 36 states, light and dark, into dist/menu/{en,fr}/*.png, and checks 34 behaviours
 scripts/measure-menu.sh       # opens the real menu for 20 s with a fake camera: window height, clicks, keyboard; add 27.3 for a recent SDK
 PICTURE=photo.jpg scripts/readme-images.sh  # draws the pictures of the README, docs/images/*.webp, from the real menu

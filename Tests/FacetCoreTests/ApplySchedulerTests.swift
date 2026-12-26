@@ -114,11 +114,27 @@ private actor Outcomes {
 @Test func newerChoiceCancelsTheArrivalConfirmation() async throws {
     let calls = Calls()
     let scheduler = ApplyScheduler(settle: .zero) { preset in await calls.record(preset.name); return .ok }
-    async let done: Void = scheduler.arrival({ Preset(name: "A", values: [:]) }, confirmAfter: .milliseconds(80)) { _ in }
-    try await Task.sleep(for: .milliseconds(30))
+    async let done: Void = scheduler.arrival({ Preset(name: "A", values: [:]) }, confirmAfter: .milliseconds(300)) { _ in }
+    while await calls.presets.isEmpty { try await Task.sleep(for: .milliseconds(1)) }
     _ = await scheduler.request({ Preset(name: "B", values: [:]) }, settle: .zero)
     await done
     #expect(await calls.presets == ["A", "B"])
+}
+
+/// The first apply takes about a second on the C1: a preset chosen meanwhile is the latest
+/// request, so the arrival stops there and the choice keeps its follow-up and its confirmation.
+@Test func choiceDuringTheFirstApplyReplacesTheArrival() async throws {
+    let timeline = Timeline()
+    let scheduler = ApplyScheduler(settle: .zero) { preset in
+        await timeline.add(preset.name)
+        try? await Task.sleep(for: .milliseconds(50))
+        return .ok
+    }
+    async let arrival: Void = scheduler.arrival({ Preset(name: "A", values: [:]) }, confirmAfter: .milliseconds(300)) { _ in }
+    while await timeline.events.isEmpty { try await Task.sleep(for: .milliseconds(1)) }
+    await scheduler.change({ Preset(name: "B", values: [:]) }, confirmAfter: .milliseconds(300), report: { _ in }, followUp: { await timeline.add("follow-up") })
+    await arrival
+    #expect(await timeline.events == ["A", "B", "follow-up", "B"])
 }
 
 /// Choosing a preset right after plug-in must not lose the confirmation: the camera is
